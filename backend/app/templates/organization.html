@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+{% block title %}Organización{% endblock %}
+{% block content %}
+{% set admin = "admin" in u.roles %}
+<h1>Organización</h1>
+<div class="grid">
+  <section class="panel">
+    <h2>Clientes</h2>
+    {% if admin %}
+    <form method="post" action="/clientes" class="actions">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      <label class="grow">Nombre <input name="nombre" required maxlength="160"></label>
+      <button type="submit">Agregar</button>
+    </form>
+    {% endif %}
+    <ul>{% for c in clients %}<li>{{ c.name }}</li>{% else %}<li class="muted">Sin clientes</li>{% endfor %}</ul>
+  </section>
+
+  <section class="panel">
+    <h2>Centros de trabajo</h2>
+    {% if admin %}
+    <details {% if error %}open{% endif %}>
+      <summary>Agregar centro</summary>
+      <form method="post" action="/centros" class="stack">
+        <input type="hidden" name="csrf" value="{{ u.csrf }}">
+        <label>Nombre <input name="nombre" required maxlength="160"></label>
+        <label>Tipo <select name="tipo">{% for k, v in SITE_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label>Zona horaria
+          <select name="zona">{% for z in ZONES %}<option value="{{ z }}" {% if z == u.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select>
+        </label>
+        <label>Cliente (opcional)
+          <select name="cliente"><option value="">Propio</option>{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+        </label>
+        <button type="submit">Agregar</button>
+      </form>
+    </details>
+    {% endif %}
+    <div class="wrap"><table class="table cards">
+      <thead><tr><th>Centro</th><th>Tipo</th><th>Zona</th><th>Cliente</th></tr></thead>
+      <tbody>{% for s in sites %}
+        <tr><td data-label="Centro">{{ s.name }}</td><td data-label="Tipo">{{ SITE_KINDS.get(s.kind, s.kind) }}</td>
+            <td data-label="Zona">{{ s.timezone }}</td><td data-label="Cliente">{{ s.clients or "Propio" }}</td></tr>
+      {% else %}<tr><td class="muted" colspan="4">Sin centros</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Proyectos</h2>
+  {% if admin %}
+  <details>
+    <summary>Agregar proyecto</summary>
+    {% if not clients %}<p class="error">Primero registra un cliente.</p>{% endif %}
+    <form method="post" action="/proyectos" class="stack">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      <div class="fields">
+        <label>Nombre <input name="nombre" required maxlength="160"></label>
+        <label>Cliente <select name="cliente" required>{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+      </div>
+      <fieldset><legend>Centros donde se ejecuta</legend>
+        {% for s in sites %}<label class="check"><input type="checkbox" name="centros" value="{{ s.id }}"> {{ s.name }}</label>{% else %}<p class="muted">Sin centros registrados.</p>{% endfor %}
+      </fieldset>
+      <div class="actions"><button type="submit">Agregar</button></div>
+    </form>
+  </details>
+  {% endif %}
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Proyecto</th><th>Cliente</th><th>Centros</th></tr></thead>
+    <tbody>{% for p in projects %}
+      <tr><td data-label="Proyecto">{{ p.name }}</td><td data-label="Cliente">{{ p.clients or "—" }}</td><td data-label="Centros">{{ p.sites or "—" }}</td></tr>
+    {% else %}<tr><td class="muted" colspan="3">Sin proyectos</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<p class="muted">Las geocercas de cada centro se configuran en la fase de geografía.</p>
+{% endblock %}

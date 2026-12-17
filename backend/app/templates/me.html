@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Mi registro{% endblock %}
+{% block content %}
+<h1>Mi registro</h1>
+{% if me %}
+<section class="panel">
+  <h2>{{ me.name }}</h2>
+  <p>Puesto: {{ me.position }} · Ingreso: {{ me.hired_on | fecha }}</p>
+</section>
+<section class="panel">
+  <h2>Mis asignaciones</h2>
+  {% include "_assignments.html" %}
+</section>
+{% else %}
+<section class="panel"><p class="muted">Tu cuenta no está vinculada a una relación laboral.</p></section>
+{% endif %}
+<p class="muted">La consulta de entradas y salidas se habilitará con el motor de asistencia. Para solicitudes sobre tus datos personales usa <a href="/privacidad">Privacidad</a>.</p>
+{% endblock %}

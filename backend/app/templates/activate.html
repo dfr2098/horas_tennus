@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import messages %}
+{% block title %}Activar cuenta{% endblock %}
+{% block body %}
+<div class="auth">
+  <section class="panel">
+    <h1>Activar cuenta</h1>
+    {% if secret %}
+    <div class="secret" role="status">
+      <p>Registra esta clave en tu aplicación autenticadora (TOTP, 6 dígitos, 30 segundos). Solo se muestra una vez.</p>
+      <p><code>{{ secret }}</code></p>
+      <p class="muted">Enlace para autenticadores compatibles: <code>{{ uri }}</code></p>
+    </div>
+    <p>Espera el siguiente código de tu autenticador y <a href="/entrar">entra</a>.</p>
+    {% else %}
+    {{ messages(notice, error) }}
+    <form method="post" action="/activar" class="stack" autocomplete="off">
+      <label>Código de empresa <input name="empresa" value="{{ empresa or '' }}" required autocapitalize="none" spellcheck="false"></label>
+      <label>Usuario <input name="usuario" value="{{ usuario or '' }}" required autocapitalize="none" spellcheck="false" autocomplete="username"></label>
+      <label>Código de invitación <input name="codigo" required minlength="30" maxlength="80" spellcheck="false"></label>
+      <label>Nueva contraseña (15 a 128 caracteres) <input type="password" name="password" required minlength="15" maxlength="128" autocomplete="new-password"></label>
+      <label>Repetir contraseña <input type="password" name="password2" required minlength="15" maxlength="128" autocomplete="new-password"></label>
+      <button type="submit">Activar</button>
+    </form>
+    <p class="muted">La invitación vence a los 15 minutos y solo puede usarse una vez.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

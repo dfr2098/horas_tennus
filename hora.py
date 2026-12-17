@@ -22,6 +22,7 @@ OPTIONS = {
     "version": "Ver revisión instalada",
     "empresa": "Crear empresa y administrador local con TOTP",
     "probar-acceso": "Probar API con datos sintéticos",
+    "probar-web": "Probar la plataforma web con datos sintéticos",
     "probar-db": "Probar migración y restauración en bases temporales",
 }
 
@@ -54,13 +55,14 @@ def run(action):
     elif action == "empresa":
         compose("-f", "compose.yaml", "-f", "database/migrate.yaml",
                 "run", "--rm", "--no-deps", "attendance_backend", "python", "-m", "app.bootstrap")
-    elif action == "probar-acceso":
+    elif action in ("probar-acceso", "probar-web"):
         from database.verify import temporary_database
+        flow = "tests.identity_flow" if action == "probar-acceso" else "tests.web_flow"
         with temporary_database() as name:
             alembic(["-x", "provision=yes", "upgrade", "head"], name)
             compose("-f", "compose.yaml", "-f", "database/migrate.yaml",
                     "run", "--rm", "--no-deps", "-T", "-e", f"PGDATABASE={name}",
-                    "attendance_backend", "python", "-m", "tests.identity_flow")
+                    "attendance_backend", "python", "-m", flow)
     elif action == "version":
         alembic(["current"])
     elif action == "probar-db":

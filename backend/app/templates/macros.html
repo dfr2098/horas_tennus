@@ -1,0 +1,33 @@
+{% macro csrf(u) %}<input type="hidden" name="csrf" value="{{ u.csrf }}">{% endmacro %}
+
+{% macro messages(notice, error) %}
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% endmacro %}
+
+{% macro days_form(days=None) %}
+{% set by_day = {} %}
+{% for d in days or [] %}{% set _ = by_day.update({d.day: d}) %}{% endfor %}
+<fieldset class="days">
+  <legend class="muted">Un bloque por día. Si la salida es menor o igual a la entrada, termina al día siguiente.</legend>
+  {% for name in WEEKDAYS %}{% set n = loop.index %}{% set d = by_day.get(n) %}
+  <div class="day">
+    <label class="check"><input type="checkbox" name="d{{ n }}" value="1" {% if d or (not days and n <= 5) %}checked{% endif %}> {{ name }}</label>
+    <label>Entrada <input type="time" name="start{{ n }}" value="{{ d.start if d else '08:00' }}"></label>
+    <label>Salida <input type="time" name="end{{ n }}" value="{{ d.end if d else '17:00' }}"></label>
+    <label>Descanso (min) <input type="number" name="break{{ n }}" min="0" max="1439" value="{{ d['break'] if d else 60 }}"></label>
+  </div>
+  {% endfor %}
+</fieldset>
+{% endmacro %}
+
+{% macro scope_fields(sites, projects) %}
+<label>Centro (solo supervisión)
+  <select name="centro"><option value="">Sin centro</option>
+  {% for s in sites %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+</label>
+<label>Proyecto (solo supervisión)
+  <select name="proyecto"><option value="">Sin proyecto</option>
+  {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+</label>
+{% endmacro %}

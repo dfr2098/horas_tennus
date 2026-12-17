@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block title %}Importar empleados{% endblock %}
+{% block content %}
+<p><a href="/empleados">← Empleados</a></p>
+<h1>Importar empleados</h1>
+<section class="panel">
+  <p>CSV en UTF-8, máximo 1000 filas, con estos encabezados en este orden:</p>
+  <p><code>{{ columns | join(",") }}</code></p>
+  <p class="muted">Fechas en formato AAAA-MM-DD. Cada fila válida se registra por separado. Las filas con error se informan sin guardar y sin mostrar sus datos.</p>
+  <p><a href="/empleados/plantilla.csv" hx-boost="false">Descargar plantilla</a></p>
+  <form method="post" action="/empleados/importar" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <label>Archivo CSV <input type="file" name="archivo" accept=".csv,text/csv" required></label>
+    <div class="actions">
+      <button type="submit" name="modo" value="validar" class="secondary">Solo validar</button>
+      <button type="submit" name="modo" value="importar">Importar filas válidas</button>
+    </div>
+  </form>
+</section>
+{% if result %}
+<section class="panel" role="status">
+  <h2>{% if result.stored %}Importación terminada{% else %}Validación terminada{% endif %}</h2>
+  <p>{{ result.ok }} de {{ result.total }} filas {% if result.stored %}registradas{% else %}válidas{% endif %}. {{ result.errors | length }} con error.</p>
+  {% if result.errors %}
+  <div class="wrap"><table class="table">
+    <thead><tr><th>Fila</th><th>Motivo</th></tr></thead>
+    <tbody>{% for line, message in result.errors %}<tr><td>{{ line }}</td><td>{{ message }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if not result.stored %}<p class="muted">La validación no detecta CURP ya registradas; eso se comprueba al importar.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

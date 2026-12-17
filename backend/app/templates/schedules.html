@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% from "macros.html" import days_form %}
+{% block title %}Horarios{% endblock %}
+{% block content %}
+{% set manage = u.roles | select("in", ["admin", "rh"]) | list %}
+<h1>Horarios</h1>
+<p class="muted">Cada cambio crea una versión nueva. Las asignaciones existentes conservan la versión con que se crearon. Las horas planeadas son informativas: la evaluación de jornada y límites legales corresponde al motor de jornadas.</p>
+{% if manage %}
+<details class="panel" {% if error %}open{% endif %}>
+  <summary>Nuevo horario</summary>
+  <form method="post" action="/horarios" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Clave <input name="clave" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,19}" maxlength="20" autocapitalize="characters"></label>
+      <label>Nombre <input name="nombre" required maxlength="160"></label>
+    </div>
+    {{ days_form() }}
+    <div class="actions"><button type="submit">Registrar</button></div>
+  </form>
+</details>
+{% endif %}
+{% for h in schedules %}
+<section class="panel">
+  <h2>{{ h.code }} · {{ h.name }} <span class="tag">v{{ h.version }}</span></h2>
+  <p class="muted">Planeado: {{ h.weekly_minutes | hours }} por semana · versión del {{ h.recorded_at | fecha }}</p>
+  <div class="wrap"><table class="table">
+    <thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Descanso</th></tr></thead>
+    <tbody>{% for d in h.days %}<tr><td>{{ WEEKDAYS[d.day - 1] }}</td><td>{{ d.start }}</td><td>{{ d.end }}{% if d.end <= d.start %} (día siguiente){% endif %}</td><td>{{ d['break'] }} min</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if manage %}
+  <details>
+    <summary>Crear versión {{ h.version + 1 }}</summary>
+    <form method="post" action="/horarios/{{ h.id }}/versiones" class="stack">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      {{ days_form(h.days) }}
+      <div class="actions"><button type="submit">Guardar versión</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% else %}
+<section class="panel"><p class="muted">Sin horarios registrados.</p></section>
+{% endfor %}
+{% endblock %}

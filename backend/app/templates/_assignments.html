@@ -1,0 +1,26 @@
+{% if assigned %}
+<div class="wrap"><table class="table cards">
+  <thead><tr><th>Vigencia</th><th>Centro</th><th>Proyecto</th><th>Modalidad</th><th>Horario</th><th>Estado</th>{% if manage %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for a in assigned %}
+  <tr>
+    <td data-label="Vigencia">{{ a.valid_from | fecha }} – {{ (a.valid_to | fecha) or "sin fin" }}</td>
+    <td data-label="Centro">{{ a.site or "—" }}</td>
+    <td data-label="Proyecto">{{ a.project or "—" }}</td>
+    <td data-label="Modalidad">{{ MODALITIES.get(a.modality, a.modality) }}</td>
+    <td data-label="Horario">{% if a.schedule %}{{ a.schedule }} v{{ a.version }}{% else %}—{% endif %}</td>
+    <td data-label="Estado">{% if a.current %}<span class="tag on">Vigente</span>{% else %}<span class="tag">No vigente</span>{% endif %}</td>
+    {% if manage %}<td>
+      {% if a.valid_to is none or a.valid_to >= u.today %}
+      <form method="post" action="/asignaciones/{{ a.id }}/terminar" class="actions" hx-confirm="¿Cerrar esta asignación?">
+        <input type="hidden" name="csrf" value="{{ u.csrf }}">
+        <label>Último día <input type="date" name="ultimo" value="{{ u.today }}" required></label>
+        <button type="submit" class="small secondary">Cerrar</button>
+      </form>
+      {% endif %}
+    </td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="muted">Sin asignaciones.</p>{% endif %}

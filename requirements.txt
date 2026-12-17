@@ -7,3 +7,5 @@ alembic==1.16.5
 argon2-cffi==25.1.0
 cryptography==46.0.7
 pyotp==2.9.0
+Jinja2==3.1.6
+python-multipart==0.0.34

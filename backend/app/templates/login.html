@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros.html" import messages %}
+{% block title %}Entrar{% endblock %}
+{% block body %}
+<div class="auth">
+  <section class="panel">
+    <h1>HORA · Entrar</h1>
+    {{ messages(notice, error) }}
+    <form method="post" action="/entrar" class="stack" autocomplete="on">
+      <label>Código de empresa
+        <input name="empresa" value="{{ empresa or '' }}" required pattern="[a-z0-9][a-z0-9\-]{2,31}" autocapitalize="none" spellcheck="false" autocomplete="organization">
+      </label>
+      <label>Usuario
+        <input name="usuario" required autocapitalize="none" spellcheck="false" autocomplete="username">
+      </label>
+      <label>Contraseña
+        <input type="password" name="password" required minlength="15" maxlength="128" autocomplete="current-password">
+      </label>
+      <label>Código del autenticador
+        <input name="otp" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+      </label>
+      <button type="submit">Entrar</button>
+    </form>
+    <p class="muted">¿Recibiste una invitación? <a href="/activar">Activa tu cuenta</a>.</p>
+  </section>
+</div>
+{% endblock %}

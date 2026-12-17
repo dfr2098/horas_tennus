@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% block title %}Privacidad{% endblock %}
+{% block content %}
+{% set manage = u.roles | select("in", ["admin", "rh"]) | list %}
+<h1>Privacidad</h1>
+{% if u.employment_id %}
+<section class="panel">
+  <h2>Nueva solicitud sobre mis datos</h2>
+  <form method="post" action="/privacidad" class="actions">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <label>Tipo <select name="tipo">{% for k, v in KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <button type="submit">Enviar</button>
+  </form>
+  <p class="muted">Recursos humanos verifica tu identidad y responde dentro de los plazos legales. Esta solicitud es distinta de una aclaración de jornada.</p>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>{% if manage %}Solicitudes de la empresa{% else %}Mis solicitudes{% endif %}</h2>
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Fecha</th>{% if manage %}<th>Persona</th>{% endif %}<th>Tipo</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for r in requests %}
+    <tr>
+      <td data-label="Fecha">{{ r.requested_at | fecha }}</td>
+      {% if manage %}<td data-label="Persona">{{ r.name }}</td>{% endif %}
+      <td data-label="Tipo">{{ KINDS.get(r.kind, r.kind) }}</td>
+      <td data-label="Estado">
+        {% if r.resolved_at %}<span class="tag on">Resuelta {{ r.resolved_at | fecha }}</span>
+        {% if manage %}<span class="muted">{{ r.decision_ref }}</span>{% endif %}
+        {% elif manage and r.employment_id != u.employment_id %}
+        <form method="post" action="/privacidad/{{ r.id }}/resolver" class="actions">
+          <input type="hidden" name="csrf" value="{{ u.csrf }}">
+          <label>Referencia de la decisión <input name="decision" required maxlength="160"></label>
+          <button type="submit" class="small">Resolver</button>
+        </form>
+        {% else %}<span class="tag">Abierta</span>{% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="muted">Sin solicitudes.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

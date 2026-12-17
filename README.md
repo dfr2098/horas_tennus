@@ -1,6 +1,6 @@
 # Registro de jornada en campo · México
 
-Fase 3 · [Directorio, acceso y pruebas](docs/testing/phase3.md). Sin certificación. [Jaiva](https://github.com/dfr2098/jaiva.git) es el motor de integración elegido y mantiene su propio despliegue. El repositorio de Jaiva pertenece al motor y no es el remoto de asistencia.
+Fase 4 · [Administración web](docs/testing/phase4.md), pendiente de aprobación. Antes [Fase 3 · Directorio y acceso](docs/testing/phase3.md). Sin certificación. [Jaiva](https://github.com/dfr2098/jaiva.git) es el motor de integración elegido y mantiene su propio despliegue. El repositorio de Jaiva pertenece al motor y no es el remoto de asistencia.
 
 ## Instalación local
 
@@ -22,7 +22,8 @@ docker compose exec -T attendance_backend python -m unittest discover -s tests -
 
 - [Estado del backend](http://127.0.0.1:18080/health) devuelve 200 sin consultar dependencias.
 - [Estado de PostgreSQL y PostGIS](http://127.0.0.1:18080/health/db) devuelve 200 si puede consultar PostGIS y 503 ante fallo de conexión o consulta.
-- Solo se publica el puerto HTTP en loopback. No exponer a internet. El uso externo requiere TLS y revisión de seguridad.
+- [Administración web](http://127.0.0.1:18080/entrar) pide código de empresa, usuario, contraseña y TOTP.
+- Solo se publica el puerto HTTP en loopback. No exponer a internet. El uso externo requiere TLS y revisión de seguridad. WEB_COOKIE_SECURE=1 marca la cookie como Secure. Desactivarla solo para pruebas locales sin HTTPS.
 
 ## Operación
 
@@ -61,6 +62,7 @@ Desde la raíz usa `make` o `python3 hora.py` para abrir el menú. En Windows us
 |make logs|Mostrar las últimas 50 líneas por servicio|
 |make empresa|Registrar empresa y administrador desde terminal privada con autenticador TOTP|
 |make probar-acceso|Ensayar la API en una base desechable y eliminarla al terminar|
+|make probar-web|Ensayar la interfaz web con dos empresas ficticias en una base desechable|
 |make tablas|Consultar tablas de aplicación|
 |make sql|Abrir psql con attendance_probe y lectura por defecto. Salir con `\q`|
 |make modelo|Mostrar [el script de creación](database/db_hora.sql)|
@@ -70,6 +72,6 @@ Desde la raíz usa `make` o `python3 hora.py` para abrir el menú. En Windows us
 |make version|Consultar versión Alembic|
 |make probar-db|Ensayar instalación y restauración en tres bases desechables del clúster local|
 
-En un volumen nuevo la imagen crea la base configurada en POSTGRES_DB. El script comprueba su existencia e instala las revisiones hasta 0003. Con un volumen existente ejecuta `make crear-db` para aplicar el script manualmente. Se ejecuta con permisos administrativos, revisa el archivo antes de usarlo. No borra datos ni crea tablas laborales.
+En un volumen nuevo la imagen crea la base configurada en POSTGRES_DB. El script comprueba su existencia e instala las revisiones hasta 0004. Con un volumen existente ejecuta `make crear-db` para aplicar el script manualmente. Se ejecuta con permisos administrativos, revisa el archivo antes de usarlo. No borra datos ni crea tablas laborales.
 
 El [prompt de diseño](docs/architecture/prompt_db.md) se edita por separado. Para guardarlo con el contexto documental usa `make prompt > prompt_hora.md`.

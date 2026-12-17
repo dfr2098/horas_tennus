@@ -1,4 +1,4 @@
-# Matriz normativa mexicana · corte 2026-12-16
+# Matriz normativa mexicana · corte 2026-12-16 · contraste 2026-12-17
 
 [Originales y procedencia](official/README.md). Cada fila incluye una comprobación de aceptación. El ID de prueba es la letra T seguida de guion y del ID de fila. Estado general pendiente de implementación y dictamen. Los controles de empresa requieren evidencia humana.
 
@@ -58,3 +58,16 @@ Contraste de fuentes oficiales del 16/12/2026. El [registro de pruebas](../testi
 |P03, MX10|RLS, controles de acceso y auditoría. Ante exposición revocar cuentas y sesiones, conservar trazas, evaluar afectación y documentar comunicación. Simulacro organizativo pendiente|
 |P04|Solicitud individual y referencia de resolución. El responsable valida al titular y controla plazos según privacy.md. Mantener atención por otra vía para bajas y representantes|
 |P05|Directorio sin integración externa. Rechaza propiedades adicionales. Antes de habilitar terceros inventariar flujo, contrato, aviso y supuesto aplicable|
+
+## Fase 4 · administración web
+
+Consulta del 17/12/2026. La nota STPS 5807804 en SIDOF conserva el texto archivado de Cuarta, Quinta, Octava y Décima Primera. LFT y LFPDPPP consolidadas en Cámara de Diputados mantienen las huellas del [archivo](official/README.md). Sin cambios de vigencia. El [registro de pruebas](../testing/phase4.md) y tests/web_flow.py usan datos sintéticos. Las filas distinguen obligación, decisión técnica y pendiente.
+
+|ID|Control disponible y evidencia pendiente|
+|---|---|
+|MX02|Obligación de puesto o categoría. Alta individual e importación exigen puesto. El cambio de puesto con historial reproducible aún no existe en web ni API|
+|MX04, MX22|Obligación de evaluar excepciones por centro. Centros y asignaciones permiten contar personas por centro. Cálculo de microcentros, expediente de excepción y confianza con autonomía pendientes. El rol supervisor del sistema no equivale a la categoría de Quinta XV|
+|MX08|Cuenta individual con contraseña y TOTP, revocación de roles y sesiones. Identificación por canal pendiente|
+|MX13|Baja con último día laborado y motivo, que fija el inicio del año posterior de conservación. Bloqueo de purga y reingreso pendientes de F12|
+|MX20|Obligación de registrar jornadas presenciales y de teletrabajo en esquemas híbridos. Asignación admite modalidad híbrida y teletrabajo sin exigir ubicación remota. Conciliación de semana mixta pendiente de F5|
+|P04|Solicitud ARCO del titular y resolución referenciada desde la web. Plazos y acreditación de representantes siguen a cargo del responsable|

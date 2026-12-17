@@ -405,3 +405,68 @@ GRANT SELECT,INSERT,UPDATE(resolved_at,decision_ref) ON hora.privacy_request TO 
 UPDATE public.alembic_version SET version_num='0003' WHERE version_num='0002';
 \endif
 COMMIT;
+
+BEGIN;
+SELECT pg_advisory_xact_lock(812041);
+SELECT EXISTS (SELECT FROM public.alembic_version WHERE version_num='0003') AS actualizar \gset
+\if :actualizar
+-- BEGIN 0004
+ALTER TABLE hora.company
+    ADD COLUMN code text UNIQUE CHECK (code ~ '^[a-z0-9][a-z0-9-]{2,31}$'),
+    ADD COLUMN timezone text NOT NULL DEFAULT 'America/Mexico_City';
+ALTER TABLE hora.employment ADD COLUMN end_reason text
+    CHECK (end_reason IS NULL OR (ended_on IS NOT NULL AND btrim(end_reason) <> ''));
+
+-- El propietario de la migración omite RLS. Solo devuelve el ID asociado al código exacto.
+CREATE FUNCTION hora.company_for_login(login_code text) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+    SELECT id FROM hora.company WHERE code = login_code
+$$;
+REVOKE ALL ON FUNCTION hora.company_for_login(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION hora.company_for_login(text) TO attendance_app;
+
+CREATE TABLE hora.schedule (
+    company_id uuid NOT NULL REFERENCES hora.company, id uuid DEFAULT hora.uuid_v7(),
+    code text NOT NULL CHECK (code ~ '^[A-Z0-9][A-Z0-9_-]{0,19}$'),
+    name text NOT NULL CHECK (btrim(name) <> ''),
+    PRIMARY KEY(company_id,id), UNIQUE(company_id,code)
+);
+CREATE TABLE hora.schedule_version (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), schedule_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version > 0),
+    days jsonb NOT NULL CHECK (jsonb_typeof(days)='array' AND jsonb_array_length(days) BETWEEN 1 AND 7),
+    actor_ref text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(company_id,id), UNIQUE(company_id,schedule_id,id),
+    UNIQUE(company_id,schedule_id,version),
+    FOREIGN KEY(company_id,schedule_id) REFERENCES hora.schedule
+);
+CREATE TRIGGER protect_history BEFORE UPDATE OR DELETE OR TRUNCATE ON hora.schedule_version
+    FOR EACH STATEMENT EXECUTE FUNCTION hora.reject_change();
+ALTER TABLE hora.assignment
+    ADD COLUMN schedule_id uuid, ADD COLUMN schedule_version_id uuid,
+    ADD COLUMN actor_ref text, ADD COLUMN recorded_at timestamptz DEFAULT clock_timestamp(),
+    ADD CONSTRAINT assignment_schedule_fk FOREIGN KEY(company_id,schedule_id,schedule_version_id)
+        REFERENCES hora.schedule_version(company_id,schedule_id,id),
+    ADD CHECK ((schedule_id IS NULL) = (schedule_version_id IS NULL));
+CREATE INDEX assignment_employment ON hora.assignment(company_id,employment_id);
+CREATE INDEX assignment_site ON hora.assignment(company_id,site_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['schedule','schedule_version'] LOOP
+        EXECUTE format('ALTER TABLE hora.%I ENABLE ROW LEVEL SECURITY',t);
+        EXECUTE format('ALTER TABLE hora.%I FORCE ROW LEVEL SECURITY',t);
+        EXECUTE format('CREATE POLICY tenant ON hora.%I USING
+            (company_id = nullif(current_setting(''hora.company_id'',true),'''')::uuid)',t);
+    END LOOP;
+END $$;
+GRANT SELECT,INSERT ON hora.client,hora.site,hora.project,hora.client_site,hora.client_project,
+    hora.project_site,hora.schedule,hora.schedule_version TO attendance_app;
+GRANT INSERT,UPDATE(valid) ON hora.assignment TO attendance_app;
+GRANT UPDATE(valid) ON hora.role_grant TO attendance_app;
+GRANT UPDATE(end_reason) ON hora.employment TO attendance_app;
+-- END 0004
+UPDATE public.alembic_version SET version_num='0004' WHERE version_num='0003';
+\endif
+COMMIT;

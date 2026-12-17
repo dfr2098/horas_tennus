@@ -15,3 +15,7 @@ Las restricciones provienen del encargo. Las propuestas requieren aprobación. C
 ### ADR 008 · F3 · Identidad local
 
 Usar argon2-cffi para derivación de contraseñas Argon2id, cryptography para cifrado autenticado Fernet y PyOTP para interoperabilidad TOTP. Evitan implementar primitivas criptográficas propias. El coste de memoria se limita con concurrencia acotada. Revisar rotación de claves y coste antes del piloto. Autenticación API con token opaco en Authorization, sin cookies ni credenciales en URL.
+
+### ADR 009 · F4 · Interfaz web
+
+Jinja2 3.1.6 genera las páginas en servidor con escape automático. python-multipart 0.0.34 es el analizador de formularios y archivos que exige FastAPI. HTMX 2.0.11, licencia 0BSD, se sirve desde la imagen con huella SHA-256 d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717 comprobada contra la integridad publicada en npm, sin CDN ni paso de compilación. Alternativa evaluada: aplicación de una sola página con compilación JavaScript, descartada por peso, superficie de dependencias y almacenamiento de tokens en el navegador. La web usa la misma sesión opaca en cookie `__Host-` HttpOnly, SameSite Strict y Secure, con token CSRF derivado y comprobación de Origin. La API conserva Authorization sin cookies. Revisar versiones y huella de HTMX en cada actualización y antes del piloto.

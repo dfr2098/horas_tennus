@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% block title %}Tablero{% endblock %}
+{% block content %}
+<h1>Tablero</h1>
+<p class="muted">Fecha de la empresa: {{ u.today | fecha }} · {{ u.timezone }}</p>
+{% if stats %}
+<div class="stats">
+  <a class="stat" href="/empleados"><b>{{ stats.active }}</b>Empleados activos</a>
+  <a class="stat" href="/empleados"><b>{{ stats.assigned }}</b>Con asignación hoy</a>
+  <a class="stat" href="/empleados"><b>{{ stats.active - stats.assigned }}</b>Sin asignación hoy</a>
+  <a class="stat" href="/organizacion"><b>{{ stats.sites }}</b>Centros de trabajo</a>
+  <a class="stat" href="/organizacion"><b>{{ stats.projects }}</b>Proyectos</a>
+  <a class="stat" href="/horarios"><b>{{ stats.schedules }}</b>Horarios</a>
+  {% if "admin" in u.roles %}<a class="stat" href="/usuarios"><b>{{ stats.accounts }}</b>Cuentas activas</a>{% endif %}
+  <a class="stat" href="/privacidad"><b>{{ stats.arco }}</b>Solicitudes ARCO abiertas</a>
+</div>
+<section class="panel">
+  <h2>Siguientes pasos</h2>
+  <ol>
+    <li>Registra clientes, centros de trabajo y proyectos en <a href="/organizacion">Organización</a>.</li>
+    <li>Define horarios en <a href="/horarios">Horarios</a>. Cada cambio crea una versión nueva.</li>
+    <li>Da de alta empleados uno por uno o con <a href="/empleados/importar">importación CSV</a>.</li>
+    <li>Asigna centro, proyecto y horario desde la ficha de cada empleado.</li>
+  </ol>
+  <p class="muted">El registro de entradas y salidas llega en fases posteriores. Este tablero no calcula jornadas.</p>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Mi equipo asignado hoy</h2>
+  {% if team %}
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Nombre</th><th>Puesto</th></tr></thead>
+    <tbody>{% for e in team %}<tr><td data-label="Nombre"><a href="/empleados/{{ e.employment_id }}">{{ e.name }}</a></td><td data-label="Puesto">{{ e.position }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No hay personas asignadas a tu ámbito hoy.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

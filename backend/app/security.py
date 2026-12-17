@@ -52,43 +52,79 @@ def unauthorized():
     return HTTPException(401, "Acceso no autorizado")
 
 
-def current(authorization: str = Header(default="")):
+@contextmanager
+def session_scope(token):
     try:
-        scheme, token = authorization.split(" ", 1)
         company = UUID(token.split(".", 1)[0])
-        if scheme.lower() != "bearer" or len(token) > 128:
+        if len(token) > 128:
             raise ValueError
-    except ValueError:
+    except (ValueError, AttributeError):
         raise unauthorized() from None
     with tenant(company) as db:
-        user = db.execute("""
-            SELECT a.id,a.company_id,a.employment_id,s.id session_id,
+        rows = db.execute("""
+            SELECT a.id,a.company_id,a.employment_id,s.id session_id,a.login_ref,
+                   c.legal_name company_name,c.timezone,
+                   (now() AT TIME ZONE c.timezone)::date today,
                    g.role_name,g.site_id,g.project_id
             FROM hora.session s JOIN hora.account a
               ON (a.company_id,a.id)=(s.company_id,s.account_id)
+            JOIN hora.company c ON c.id=a.company_id
             JOIN hora.role_grant g ON (g.company_id,g.account_id)=(a.company_id,a.id)
             LEFT JOIN hora.employment e ON (e.company_id,e.id)=(a.company_id,a.employment_id)
             WHERE s.token_hash=%s AND s.revoked_at IS NULL AND s.expires_at>now()
               AND a.disabled_at IS NULL AND g.valid @> now() AND e.ended_on IS NULL
             FOR SHARE OF a,s""", (digest(token),)).fetchall()
-        if len(user) != 1:
+        if not rows:
             raise unauthorized()
-        yield db, user[0]
+        user = {k: rows[0][k] for k in ("id", "company_id", "employment_id", "session_id",
+                                        "login_ref", "company_name", "timezone", "today")}
+        # Solo el supervisor admite ámbito. Una concesión acotada de otro rol no otorga nada.
+        user["roles"] = sorted({r["role_name"] for r in rows
+                                if r["role_name"] == "supervisor" or not (r["site_id"] or r["project_id"])})
+        user["scopes"] = [(r["site_id"], r["project_id"]) for r in rows if r["role_name"] == "supervisor"]
+        yield db, user
+
+
+def has(user, *roles):
+    return any(role in user["roles"] for role in roles)
+
+
+def current(authorization: str = Header(default="")):
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer":
+        raise unauthorized()
+    with session_scope(token) as ctx:
+        yield ctx
 
 
 def allowed(*roles):
     def access(ctx=Depends(current)):
-        db, user = ctx
-        if user["role_name"] not in roles:
+        if not has(ctx[1], *roles):
             raise HTTPException(403, "Permiso insuficiente")
-        if user["role_name"] != "supervisor" and (user["site_id"] or user["project_id"]):
-            raise HTTPException(403, "Ámbito no permitido")
-        return db, user
+        return ctx
     return access
 
 
+def company_by_code(code):
+    with psycopg.connect(user="attendance_app", password=os.environ["APP_PASSWORD"],
+                         connect_timeout=3, options="-c statement_timeout=5000") as db:
+        return db.execute("SELECT hora.company_for_login(%s)", (code,)).fetchone()[0]
+
+
+def burn_verification():
+    """Iguala el coste de un login con empresa inexistente."""
+    if not slots.acquire(timeout=2):
+        raise HTTPException(429, "Reintenta más tarde")
+    try:
+        hasher.verify(dummy_hash, token_urlsafe())
+    except VerifyMismatchError:
+        pass
+    finally:
+        slots.release()
+
+
 def authenticate(data, activate=False):
-    if not slots.acquire(blocking=False):
+    if not slots.acquire(timeout=2):
         raise HTTPException(429, "Reintenta más tarde")
     try:
         with tenant(data.company_id) as db:

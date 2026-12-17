@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import messages %}
+{% block body_attrs %} hx-boost="true"{% endblock %}
+{% block body %}
+{% set path = request.url.path %}
+<div class="shell">
+  <aside class="side">
+    <input type="checkbox" id="menu" class="menu-toggle" aria-label="Mostrar menú">
+    <div class="side-head">
+      <span class="brand">HORA</span>
+      <label for="menu" class="menu-button" aria-hidden="true">☰</label>
+    </div>
+    <div class="company">{{ u.company_name }}</div>
+    <nav aria-label="Principal">
+      {% if u.roles | select("in", ["admin", "rh", "auditor", "supervisor"]) | list %}
+      <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Tablero</a>
+      <a href="/empleados" {% if path.startswith("/empleados") %}aria-current="page"{% endif %}>Empleados</a>
+      {% endif %}
+      {% if u.roles | select("in", ["admin", "rh", "auditor"]) | list %}
+      <a href="/organizacion" {% if path == "/organizacion" %}aria-current="page"{% endif %}>Organización</a>
+      <a href="/horarios" {% if path == "/horarios" %}aria-current="page"{% endif %}>Horarios</a>
+      {% endif %}
+      {% if "admin" in u.roles %}
+      <a href="/usuarios" {% if path == "/usuarios" %}aria-current="page"{% endif %}>Usuarios y roles</a>
+      {% endif %}
+      <a href="/mi" {% if path == "/mi" %}aria-current="page"{% endif %}>Mi registro</a>
+      <a href="/privacidad" {% if path == "/privacidad" %}aria-current="page"{% endif %}>Privacidad</a>
+    </nav>
+    <div class="who">
+      <div>{{ u.login_ref }}</div>
+      <div>{% for r in u.roles %}{{ ROLES[r] }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+      <form method="post" action="/salir">
+        <input type="hidden" name="csrf" value="{{ u.csrf }}">
+        <button type="submit" class="small">Cerrar sesión</button>
+      </form>
+    </div>
+  </aside>
+  <main id="contenido">
+    {{ messages(notice, error) }}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

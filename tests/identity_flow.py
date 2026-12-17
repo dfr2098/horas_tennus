@@ -63,7 +63,8 @@ def run():
     eid = api("employees",201,payload,one)["employment_id"]
     api("employees",409,payload,one)
     api("employees/"+eid,404,token=two)
-    api("employees/"+eid+"/end",404,{},two)
+    api("employees/"+eid+"/end",404,{"reason":"prueba"},two)
+    api("employees/"+eid+"/end",422,{},one)
     api("employees",201,payload,two)
     with tenant(a) as db:
         check = db.execute("SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user").fetchone()
@@ -98,6 +99,18 @@ def run():
             VALUES (%s,%s,%s,'test','{}',daterange(current_date,NULL))""",(a,eid,site))
     supervisor,_ = invite("jefe","supervisor",site_id=str(site))
     assert len(api("employees",token=supervisor))==1
+    multi,multi_account = invite("multi","auditor")
+    scope = {"role":"supervisor","site_id":str(site)}
+    gid = api(f"accounts/{multi_account}/grants",201,scope,one)["grant_id"]
+    api(f"accounts/{multi_account}/grants",409,scope,one)
+    api(f"accounts/{multi_account}/grants",422,{"role":"rh","site_id":str(site)},one)
+    api(f"accounts/{multi_account}/grants",404,{"role":"rh"},two)
+    api(f"accounts/{api('me',token=one)['id']}/grants",403,{"role":"rh"},one)
+    assert api("me",token=multi)["roles"]==["auditor","supervisor"]
+    api(f"grants/{gid}/revoke",404,{},two)
+    api(f"grants/{gid}/revoke",200,{},one)
+    assert api("me",token=multi)["roles"]==["auditor"]
+    print("OK · varios roles por cuenta, duplicado, ámbito y revocación",flush=True)
     request_id = api("privacy/requests",201,{"kind":"acceso"},emp)["id"]
     resolve = "privacy/requests/"+request_id+"/resolve"
     api(resolve,404,{"decision_ref":"test"},two)
@@ -108,8 +121,8 @@ def run():
     for _ in range(5):
         api("login",401,dict(company_id=str(a),login="persona2",password=password+"x",otp="000000"))
     api("login",429,dict(company_id=str(a),login="persona2",password=password,otp="000000"))
-    api("employees/"+eid+"/end",data={},token=one)
-    for token in (emp,hr,auditor):
+    api("employees/"+eid+"/end",data={"reason":"prueba"},token=one)
+    for token in (emp,hr,auditor,multi):
         api("me",401,token=token)
     api("logout",data={},token=one)
     api("me",401,token=one)

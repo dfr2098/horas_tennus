@@ -1,0 +1,77 @@
+{% extends "layout.html" %}
+{% from "macros.html" import scope_fields %}
+{% block title %}Usuarios y roles{% endblock %}
+{% block content %}
+<h1>Usuarios y roles</h1>
+{% if invitation %}
+<div class="secret" role="status">
+  <p>Invitación creada para <b>{{ invitation.login }}</b>. Entrega estos datos por un canal verificado. El código vence en 15 minutos y no se volverá a mostrar.</p>
+  <p>Código de empresa: <code>{{ invitation.company or "sin código asignado" }}</code></p>
+  <p>Código de invitación: <code>{{ invitation.code }}</code></p>
+  <p class="muted">La persona activa su cuenta en <code>/activar</code>.</p>
+</div>
+{% endif %}
+<details class="panel" {% if error %}open{% endif %}>
+  <summary>Invitar usuario</summary>
+  <form method="post" action="/usuarios" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Empleado
+        <select name="empleado" required>{% for p in people %}<option value="{{ p.employment_id }}">{{ p.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Usuario <input name="usuario" required pattern="[a-z0-9._@+\-]{3,80}" autocapitalize="none" spellcheck="false"></label>
+      <label>Rol inicial
+        <select name="rol">{% for k in ["empleado", "supervisor", "rh", "auditor"] %}<option value="{{ k }}">{{ ROLES[k] }}</option>{% endfor %}</select>
+      </label>
+      {{ scope_fields(sites, projects) }}
+    </div>
+    <p class="muted">Supervisión requiere centro o proyecto. Los demás roles no llevan ámbito. La administración solo se crea desde la terminal.</p>
+    <div class="actions"><button type="submit">Crear invitación</button></div>
+  </form>
+</details>
+<section class="panel">
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Usuario</th><th>Persona</th><th>Estado</th><th>Roles vigentes</th><th>Acciones</th></tr></thead>
+    <tbody>
+    {% for a in accounts %}
+    <tr>
+      <td data-label="Usuario">{{ a.login_ref }}</td>
+      <td data-label="Persona">{{ a.name or "—" }}</td>
+      <td data-label="Estado">
+        {% if a.disabled_at %}<span class="tag off">Deshabilitada</span>
+        {% elif a.activated %}<span class="tag on">Activa</span>
+        {% elif a.pending %}<span class="tag">Invitación pendiente</span>
+        {% else %}<span class="tag off">Invitación vencida</span>{% endif %}
+      </td>
+      <td data-label="Roles">
+        {% for g in a.grants %}
+        <span class="tag">{{ ROLES.get(g.role, g.role) }}{% if g.site %} · {{ g.site }}{% endif %}{% if g.project %} · {{ g.project }}{% endif %}</span>
+        {% if not a.disabled_at and a.id != u.id %}
+        <form method="post" action="/roles/{{ g.id }}/revocar" class="inline" hx-confirm="¿Revocar este rol?">
+          <input type="hidden" name="csrf" value="{{ u.csrf }}"><button type="submit" class="small secondary" aria-label="Revocar rol">Quitar</button>
+        </form>
+        {% endif %}
+        {% endfor %}
+      </td>
+      <td data-label="Acciones">
+        {% if not a.disabled_at and a.id != u.id %}
+        <details>
+          <summary>Agregar rol</summary>
+          <form method="post" action="/usuarios/{{ a.id }}/roles" class="stack">
+            <input type="hidden" name="csrf" value="{{ u.csrf }}">
+            <label>Rol <select name="rol">{% for k in ["empleado", "supervisor", "rh", "auditor"] %}<option value="{{ k }}">{{ ROLES[k] }}</option>{% endfor %}</select></label>
+            {{ scope_fields(sites, projects) }}
+            <button type="submit" class="small">Agregar</button>
+          </form>
+        </details>
+        <form method="post" action="/usuarios/{{ a.id }}/deshabilitar" hx-confirm="Se cerrarán sus sesiones. ¿Deshabilitar la cuenta?">
+          <input type="hidden" name="csrf" value="{{ u.csrf }}"><button type="submit" class="small danger">Deshabilitar</button>
+        </form>
+        {% elif a.id == u.id %}<span class="muted">Tu cuenta</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

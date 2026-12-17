@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% block title %}{{ e.name }}{% endblock %}
+{% block content %}
+{% set manage = (u.roles | select("in", ["admin", "rh"]) | list) and e.employment_id != u.employment_id %}
+<p><a href="/empleados">← Empleados</a></p>
+<h1>{{ e.name }}</h1>
+<section class="panel">
+  <p>Puesto: {{ e.position }} · Ingreso: {{ e.hired_on | fecha }}</p>
+  {% if e.ended_on %}
+  <p><span class="tag off">Baja {{ e.ended_on | fecha }}</span> Motivo: {{ e.end_reason or "no registrado" }}</p>
+  {% else %}<p><span class="tag on">Activo</span></p>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Asignaciones</h2>
+  {% include "_assignments.html" %}
+</section>
+
+{% if manage and not e.ended_on %}
+<details class="panel" {% if error %}open{% endif %}>
+  <summary>Nueva asignación</summary>
+  {% if not schedules %}<p class="error">Primero registra un <a href="/horarios">horario</a>.</p>{% endif %}
+  <form method="post" action="/empleados/{{ e.employment_id }}/asignaciones" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Modalidad
+        <select name="modalidad" required>{% for k, v in MODALITIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      </label>
+      <label>Centro de trabajo
+        <select name="centro"><option value="">Sin centro fijo</option>
+        {% for s in sites %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Proyecto
+        <select name="proyecto"><option value="">Sin proyecto</option>
+        {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}{% if p.sites %} · {{ p.sites }}{% endif %}</option>{% endfor %}</select>
+      </label>
+      <label>Horario
+        <select name="horario" required>{% for h in schedules %}<option value="{{ h.id }}">{{ h.code }} v{{ h.version }} · {{ h.weekly_minutes | hours }} por semana</option>{% endfor %}</select>
+      </label>
+      <label>Desde <input type="date" name="desde" value="{{ u.today }}" min="{{ e.hired_on }}" required></label>
+      <label>Hasta (opcional) <input type="date" name="hasta"></label>
+    </div>
+    <p class="muted">Presencial e híbrida requieren centro. El proyecto debe estar vinculado al centro elegido. Se aplica la versión vigente del horario.</p>
+    <div class="actions"><button type="submit">Asignar</button></div>
+  </form>
+</details>
+
+<details class="panel">
+  <summary>Registrar baja</summary>
+  <form method="post" action="/empleados/{{ e.employment_id }}/baja" class="stack" hx-confirm="La baja revoca cuentas y vínculos de esta persona. ¿Continuar?">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Último día laborado <input type="date" name="fecha" value="{{ u.today }}" min="{{ e.hired_on }}" max="{{ u.today }}" required></label>
+      <label>Motivo <input name="motivo" required maxlength="300"></label>
+    </div>
+    <p class="muted">La fecha de baja inicia el plazo de conservación posterior a la terminación. Cierra las asignaciones abiertas a esa fecha.</p>
+    <div class="actions"><button type="submit" class="danger">Registrar baja</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

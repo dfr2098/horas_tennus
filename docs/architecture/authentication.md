@@ -9,3 +9,7 @@ Para atribución guardar actor real, persona afectada, método de verificación,
 ## Implementación web de Fase 3
 
 Ver [protocolo de acceso local](../testing/phase3.md). El usuario web y la vinculación por mensajería tienen ciclos separados. El administrador nace en la terminal, la activación web de otros perfiles requiere invitación y cada sesión exige contraseña y TOTP. Cambiar la empresa de un token invalida la verificación de su huella. No se aceptan roles ni identificadores de empresa en el alta de empleados.
+
+## Interfaz web de Fase 4
+
+Ver [administración web](../testing/phase4.md). La entrada web usa código corto de empresa resuelto por una función de base acotada, sin revelar si existe. Usuario inexistente y contraseña errónea consumen el mismo coste de verificación. La sesión viaja en cookie HttpOnly con CSRF y la API en Authorization. Una cuenta puede acumular roles y solo supervisor lleva ámbito. Conceder y revocar roles corresponde a admin, nunca sobre su propia cuenta. Revocar un rol cierra su vigencia sin borrar la concesión.

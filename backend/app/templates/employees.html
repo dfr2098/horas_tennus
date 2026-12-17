@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block title %}Empleados{% endblock %}
+{% block content %}
+<h1>Empleados</h1>
+{% set manage = u.roles | select("in", ["admin", "rh"]) | list %}
+{% if manage %}
+<details class="panel" {% if draft %}open{% endif %}>
+  <summary>Registrar empleado</summary>
+  <form method="post" action="/empleados" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Nombre completo <input name="name" value="{{ draft.name if draft else '' }}" required maxlength="160"></label>
+      <label>CURP <input name="curp" required pattern="[A-Za-z]{4}[0-9]{6}[HMhm][A-Za-z]{5}[A-Za-z0-9][0-9]" maxlength="18" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+      <label>Puesto o categoría <input name="position" value="{{ draft.position if draft else '' }}" required maxlength="160"></label>
+      <label>Fecha de ingreso <input type="date" name="hired_on" value="{{ draft.hired_on if draft else '' }}" max="{{ u.today }}" required></label>
+      <label>Versión del aviso de privacidad <input name="notice_version" value="{{ draft.notice_version if draft else '' }}" required maxlength="160"></label>
+      <label>Fecha de entrega del aviso <input type="date" name="delivered_on" value="{{ draft.delivered_on if draft else '' }}" max="{{ u.today }}" required></label>
+      <label>Referencia de evidencia de entrega <input name="evidence_ref" value="{{ draft.evidence_ref if draft else '' }}" required maxlength="160"></label>
+    </div>
+    <p class="muted">La CURP se guarda cifrada y no aparece en listados. Verifica la identidad antes del alta.</p>
+    <div class="actions"><button type="submit">Registrar</button><a href="/empleados/importar" class="button secondary">Importar CSV</a></div>
+  </form>
+</details>
+{% endif %}
+<section class="panel">
+  <form method="get" action="/empleados" class="fields" role="search"
+        hx-get="/empleados" hx-trigger="input changed delay:400ms from:input[name=q], change from:select" hx-target="#tabla" hx-select="#tabla" hx-swap="outerHTML" hx-push-url="true">
+    <label>Buscar por nombre <input type="search" name="q" value="{{ q }}" maxlength="80"></label>
+    <label>Estado
+      <select name="estado">
+        <option value="activos" {% if estado == "activos" %}selected{% endif %}>Activos</option>
+        <option value="bajas" {% if estado == "bajas" %}selected{% endif %}>Bajas</option>
+        <option value="todos" {% if estado == "todos" %}selected{% endif %}>Todos</option>
+      </select>
+    </label>
+  </form>
+  <div id="tabla">
+    {% if rows %}
+    <div class="wrap"><table class="table cards">
+      <thead><tr><th>Nombre</th><th>Puesto</th><th>Ingreso</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for e in rows %}
+      <tr>
+        <td data-label="Nombre"><a href="/empleados/{{ e.employment_id }}">{{ e.name }}</a></td>
+        <td data-label="Puesto">{{ e.position }}</td>
+        <td data-label="Ingreso">{{ e.hired_on | fecha }}</td>
+        <td data-label="Estado">{% if e.ended_on %}<span class="tag off">Baja {{ e.ended_on | fecha }}</span>{% else %}<span class="tag on">Activo</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="muted">Sin resultados.</p>{% endif %}
+    <div class="actions">
+      {% if pagina > 0 %}<a class="button secondary" href="/empleados?q={{ q | urlencode }}&estado={{ estado | urlencode }}&pagina={{ pagina - 1 }}">Anterior</a>{% endif %}
+      {% if more %}<a class="button secondary" href="/empleados?q={{ q | urlencode }}&estado={{ estado | urlencode }}&pagina={{ pagina + 1 }}">Siguiente</a>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
