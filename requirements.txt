@@ -1,0 +1,9 @@
+fastapi==0.116.1
+uvicorn==0.35.0
+psycopg[binary]==3.2.9
+
+SQLAlchemy==2.0.43
+alembic==1.16.5
+argon2-cffi==25.1.0
+cryptography==46.0.7
+pyotp==2.9.0

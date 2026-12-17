@@ -1,0 +1,60 @@
+# Matriz normativa mexicana · corte 2026-12-16
+
+[Originales y procedencia](official/README.md). Cada fila incluye una comprobación de aceptación. El ID de prueba es la letra T seguida de guion y del ID de fila. Estado general pendiente de implementación y dictamen. Los controles de empresa requieren evidencia humana.
+
+Vigencias por clave, aplicables a cada fila de la tabla.
+
+- D = disposiciones STPS publicadas el 16/12/2026, vigentes el 01/01/2027, exigibilidad escalonada según MX22 y excepciones MX04. Sujetos generales, empleadores obligados y trabajadores cubiertos. Primera y Segunda delimitan objeto y términos. Décima Segunda reserva interpretación a STPS.
+- R = reforma LFT DOF 01/05/2026 desde ese día, transitorio primero. Aplicar calendario específico cuando corresponda.
+- B = LFT vigente al corte, ley desde 01/05/1970, transitorio primero. Para art. 804 usar reforma DOF 30/11/2012 vigente 01/12/2012. Fechas de ley base no sustituyen reformas.
+- P = LFPDPPP para particulares desde 21/03/2025, transitorio primero del decreto DOF 20/03/2025. Texto consolidado 14/11/2025. Aplica al tratamiento aun antes del calendario D.
+
+|ID|Fuente y vigencia|Alcance y regla|Función y evidencia que se comprobará|
+|---|---|---|---|
+|MX01|D Cuarta II|Empleador identificado por nombre o razón social y RFC o registro patronal|Exportar con cada alternativa y detectar ausencia de ambas|
+|MX02|D Cuarta III|Persona identificada por nombre, CURP y puesto o categoría|Cambiar puesto y reproducir el histórico|
+|MX03|D Cuarta I|Jornada con fecha, inicio, fin, horas ordinarias y extra, incidencias y descansos aplicables|Comparar turno nocturno con expediente y totales|
+|MX04|D Tercera y Quinta I–XV|Evaluar excepciones por centro, actividad o persona. Subsisten demás obligaciones|Expediente motivado, probar excepción voluntaria y supervisor sin autonomía|
+|MX05|D Sexta|Acceso individual a registros|Consultar propios y denegar otra identidad|
+|MX06|D Sexta|Aclaración o corrección dentro de los 15 días siguientes al registro según instrumento laboral|Probar días 14, 15 y 16, conservar solicitud y criterio|
+|MX07|D Séptima I|Cada evento con fecha y hora exactas automáticas|Simular reloj desviado y verificar alerta y marcas|
+|MX08|D Séptima II|Identificación individual mediante mecanismo admitido|Revocar vínculo y bloquear uso posterior|
+|MX09|D Séptima III|Conservación, integridad e historial inalterable|Restaurar y verificar original y ajustes|
+|MX10|D Séptima IV|Datos del sistema protegidos administrativa, física y técnicamente|Inspeccionar permisos, custodia y procedimientos|
+|MX11|D Séptima V y Tercera|Entregar ante requerimiento, PDF más JSON o CSV|Abrir PDF y CSV y conciliar identidad, filas y horas|
+|MX12|D Séptima VI|Contingencia por energía, red, imposibilidad u otra causa. Incorporar al restablecer|Simular corte y comprobar hora inicial y evidencia sin duplicar|
+|MX13|D Octava|Registro del último año y un año posterior a terminación|Simular baja, reingreso y bloqueo de purga|
+|MX14|D Novena|Origen, emisor y vínculo del documento con el sistema|Verificar manifiesto contra folio y emisor|
+|MX15|D Novena|Integridad de documentos y versiones|Alterar copia y detectar discrepancia|
+|MX16|D Novena|Confidencialidad documental|Denegar descarga fuera de ámbito|
+|MX17|D Novena|Atribución verificable de cada acción|Reconstruir autor y validación de ajuste, someter a peritaje|
+|MX18|D Décima|Si hay biometría, necesidad estricta, uso exclusivo, protección sensible y aviso previo|Verificar ausencia en alcance y bloquear incorporación sin revisión|
+|MX19|D Décima Primera I|Empresa adapta contratos individuales y colectivos aplicables|Revisar instrumento y versión por relación|
+|MX20|D Décima Primera II|Esquemas híbridos integran presencial y teletrabajo|Conciliar semana mixta sin exigir GPS remoto|
+|MX21|D Décima Primera III|Capacitación de toda la plantilla en marcación, incidencia y consulta|Comparar constancias con plantilla|
+|MX22|D Transitorios primero y segundo, Quinta I|251+ desde 01/05/2027, 51–250 desde 01/01/2029, 11–50 desde 01/01/2030, centros de 1–10 exceptuados|Probar fronteras 10/11, 50/51 y 250/251 antes y después|
+|L01|R art. 132 XXXIV y transitorio quinto, D desde 01/01/2027|Registro y entrega a autoridad. Prueba plena condicionada a acreditar acuerdo entre partes|Recuperar acuerdo de ambas partes, marcar falta de evidencia|
+|L02|R arts. 58, 59, 61, 66, 68 y transitorios II, IV, VII. B arts. 60, 62–65, 67|Jornada general y límites graduales, sin disminuir remuneración por reducción|Probar tabla anual, descansos y excedentes, conciliar prenómina|
+|L03|B art. 804 I–IV y párrafo final|Patrón conserva y exhibe en juicio contratos aplicables, pagos y controles de asistencia|Distinguir vigencia contractual de conservación de controles|
+|P01|P arts. 5–13|Responsable particular justifica finalidad, proporcionalidad, consentimiento o excepción y calidad|Revisar inventario y rechazar finalidad sin fundamento|
+|P02|P arts. 14–17|Información al titular según procedencia de datos|Verificar contenido y entrega de aviso por versión|
+|P03|P arts. 18–20|Seguridad, confidencialidad y comunicación inmediata al titular ante afectación significativa de derechos patrimoniales o morales|Simular exposición y revisar decisión y aviso|
+|P04|P arts. 2, 21–34|Derechos ARCO de titular o representante|Validar identidad, plazos y resolución documentada|
+|P05|P arts. 35–36|Transferencias nacionales o extranjeras a terceros distintos del encargado|Revisar destinatario, aviso, obligaciones y consentimiento o excepción|
+
+## Evidencia parcial de F2
+
+[Revisión 0001 y pruebas](../testing/phase2.md). MX01–03 cuentan con campos de empleador, relación, versiones y jornada. MX09 y MX15 tienen protección estructural parcial del historial y ensayo de restauración sintética. MX10 y MX16 cuentan con aislamiento de filas en pruebas. Pendientes la atribución, acceso real, exportación, expediente histórico completo y validación jurídica. La existencia de columnas no acredita cumplimiento.
+
+## Fase 3 · directorio local
+
+Contraste de fuentes oficiales del 16/12/2026. El [registro de pruebas](../testing/phase3.md) y tests/identity_flow.py cubren datos sintéticos.
+
+|ID|Control disponible y evidencia pendiente|
+|---|---|
+|MX01, MX02, MX08|Empresa y RFC, CURP cifrada, puesto y cuenta individual. Pendiente expediente, identificación por canal y validación jurídica|
+|P01|Campos admitidos explícitos. Antes del alta RH documenta necesidad y fundamento de datos del expediente|
+|P02|Se requiere versión de aviso, fecha y referencia. Corresponde a la empresa conservar el aviso y demostrar entrega|
+|P03, MX10|RLS, controles de acceso y auditoría. Ante exposición revocar cuentas y sesiones, conservar trazas, evaluar afectación y documentar comunicación. Simulacro organizativo pendiente|
+|P04|Solicitud individual y referencia de resolución. El responsable valida al titular y controla plazos según privacy.md. Mantener atención por otra vía para bajas y representantes|
+|P05|Directorio sin integración externa. Rechaza propiedades adicionales. Antes de habilitar terceros inventariar flujo, contrato, aviso y supuesto aplicable|

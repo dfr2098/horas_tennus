@@ -1,0 +1,8 @@
+# Solo para el proceso temporal de Alembic. No usar con compose up.
+services:
+  attendance_backend:
+    environment:
+      PGUSER: ${POSTGRES_USER:?}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - ./database:/srv/database:ro
