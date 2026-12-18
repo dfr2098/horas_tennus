@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import re
 from secrets import token_urlsafe
 from typing import Annotated, Literal
 from uuid import UUID
@@ -149,6 +150,79 @@ def end_employment(db, u, employee_id, ended_on, reason):
                   WHERE employment_id=%s AND revoked_at IS NULL""", (employee_id,))
     audit(db, u["company_id"], u["id"], "employment.ended", employee_id)
     return {"ended_on": ended_on}
+
+
+PHONE_KINDS = {"movil": "Móvil", "fijo": "Fijo", "trabajo": "Trabajo", "personal": "Personal"}
+MAX_PHONES = 5
+
+
+def phone_number(value):
+    """Número mexicano normalizado a +52 y diez dígitos. Acepta espacios, guiones, paréntesis y 52 o 521."""
+    found = re.fullmatch(r"(?:\+?521?)?([2-9][0-9]{9})", re.sub(r"[\s().-]", "", value or ""))
+    if not found:
+        raise HTTPException(422, "Teléfono no válido. Escribe 10 dígitos, con o sin +52")
+    return "+52" + found.group(1)
+
+
+def add_phone(db, u, employee_id, raw, kind, whatsapp=False):
+    co = u["company_id"]
+    if employee_id == u["employment_id"]:
+        raise HTTPException(403, "Otra persona debe registrar tus teléfonos")
+    if kind not in PHONE_KINDS:
+        raise HTTPException(422, "Tipo de teléfono no válido")
+    if whatsapp and kind == "fijo":
+        raise HTTPException(422, "Un teléfono fijo no puede usarse para WhatsApp")
+    number = phone_number(raw)
+    row = db.execute("SELECT person_id FROM hora.employment WHERE id=%s AND ended_on IS NULL",
+                     (employee_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Relación no disponible")
+    person = row["person_id"]
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", ("phone:" + str(person),))
+    token = index(co, "tel:" + number)
+    taken = db.execute("""SELECT person_id,whatsapp FROM hora.phone WHERE number_token=%s AND removed_at IS NULL""",
+                       (token,)).fetchall()
+    if any(t["person_id"] == person for t in taken):
+        raise HTTPException(409, "Ese teléfono ya está registrado para esta persona")
+    if whatsapp and any(t["whatsapp"] for t in taken):
+        raise HTTPException(409, "Ese número de WhatsApp ya está registrado para otra persona")
+    if db.execute("SELECT count(*) n FROM hora.phone WHERE person_id=%s AND removed_at IS NULL",
+                  (person,)).fetchone()["n"] >= MAX_PHONES:
+        raise HTTPException(422, f"Máximo {MAX_PHONES} teléfonos por persona")
+    phone = db.execute("""INSERT INTO hora.phone(company_id,person_id,kind,whatsapp,number_ciphertext,number_token,
+        last4,actor_ref) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+        (co, person, kind, whatsapp, cipher().encrypt(number.encode()), token, number[-4:], str(u["id"]))).fetchone()["id"]
+    audit(db, co, u["id"], "phone.added", phone)
+    return phone
+
+
+def remove_phone(db, u, phone_id):
+    row = db.execute("""SELECT p.person_id,(SELECT e.id FROM hora.employment e WHERE e.person_id=p.person_id
+            ORDER BY e.ended_on IS NULL DESC,e.hired_on DESC LIMIT 1) employment_id
+        FROM hora.phone p WHERE p.id=%s AND p.removed_at IS NULL""", (phone_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Teléfono no disponible")
+    if u["employment_id"] and db.execute("SELECT 1 FROM hora.employment WHERE id=%s AND person_id=%s",
+                                         (u["employment_id"], row["person_id"])).fetchone():
+        raise HTTPException(403, "Otra persona debe quitar tus teléfonos")
+    db.execute("UPDATE hora.phone SET removed_at=clock_timestamp(),removed_by=%s WHERE id=%s AND removed_at IS NULL",
+               (str(u["id"]), phone_id))
+    audit(db, u["company_id"], u["id"], "phone.removed", phone_id)
+    return row["employment_id"]
+
+
+def phones(db, u, employee_id):
+    """Teléfonos vigentes. Número completo para administración, RH y la propia persona; enmascarado para el resto."""
+    full = has(u, "admin", "rh") or employee_id == u["employment_id"]
+    rows = db.execute("""SELECT p.id,p.kind,p.whatsapp,p.last4,p.number_ciphertext,p.recorded_at FROM hora.phone p
+        JOIN hora.employment e ON (e.company_id,e.person_id)=(p.company_id,p.person_id)
+        WHERE e.id=%s AND p.removed_at IS NULL ORDER BY p.whatsapp DESC,p.recorded_at""", (employee_id,)).fetchall()
+    for r in rows:
+        secret = r.pop("number_ciphertext")
+        r["number"] = cipher().decrypt(bytes(secret)).decode() if full else "•••• " + r["last4"]
+    if full and rows:
+        audit(db, u["company_id"], u["id"], "phone.read", employee_id)
+    return rows
 
 
 def check_scope(db, role, site_id, project_id):

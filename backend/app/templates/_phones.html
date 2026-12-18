@@ -1,0 +1,20 @@
+{% if phone_rows %}
+<div class="wrap"><table class="table cards">
+  <thead><tr><th>Número</th><th>Tipo</th><th>WhatsApp</th>{% if manage %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for t in phone_rows %}
+  <tr>
+    <td data-label="Número">{{ t.number }}</td>
+    <td data-label="Tipo">{{ PHONE_KINDS[t.kind] }}</td>
+    <td data-label="WhatsApp">{% if t.whatsapp %}<span class="tag on">Para marcar</span>{% else %}—{% endif %}</td>
+    {% if manage %}<td>
+      <form method="post" action="/telefonos/{{ t.id }}/quitar" hx-confirm="¿Quitar este teléfono?">
+        <input type="hidden" name="csrf" value="{{ u.csrf }}">
+        <button type="submit" class="small secondary">Quitar</button>
+      </form>
+    </td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="muted">Sin teléfonos registrados.</p>{% endif %}

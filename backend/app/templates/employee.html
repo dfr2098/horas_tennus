@@ -12,6 +12,28 @@
 </section>
 
 <section class="panel">
+  <h2>Teléfonos</h2>
+  {% with phone_rows=phones %}{% include "_phones.html" %}{% endwith %}
+  {% if manage and not e.ended_on %}
+  <details {% if error %}open{% endif %}>
+    <summary>Agregar teléfono</summary>
+    <form method="post" action="/empleados/{{ e.employment_id }}/telefonos" class="stack">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      <div class="fields">
+        <label>Número <input name="numero" type="tel" inputmode="tel" autocomplete="off" required maxlength="20" placeholder="55 1234 5678"></label>
+        <label>Tipo
+          <select name="tipo">{% for k, v in PHONE_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" name="whatsapp" value="1"> Usar este número para marcar por WhatsApp</label>
+      <p class="muted">Números de México a 10 dígitos, con o sin +52. Hasta 5 por persona. Un número de WhatsApp solo puede pertenecer a una persona. El número no basta para marcar: la persona debe vincular su WhatsApp con una invitación cuando se active ese canal.</p>
+      <div class="actions"><button type="submit">Agregar</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+<section class="panel">
   <h2>Asignaciones</h2>
   {% include "_assignments.html" %}
 </section>

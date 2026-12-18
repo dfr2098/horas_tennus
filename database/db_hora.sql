@@ -577,3 +577,34 @@ GRANT SELECT,INSERT ON hora.event,hora.shift_revision,hora.shift_event,hora.segm
 UPDATE public.alembic_version SET version_num='0005' WHERE version_num='0004';
 \endif
 COMMIT;
+
+BEGIN;
+SELECT pg_advisory_xact_lock(812041);
+SELECT EXISTS (SELECT FROM public.alembic_version WHERE version_num='0005') AS actualizar \gset
+\if :actualizar
+-- BEGIN 0006
+-- Teléfonos de la persona. Preparan el vínculo de WhatsApp, nunca identifican ni autentican por sí solos.
+CREATE TABLE hora.phone (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), person_id uuid NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('movil','fijo','trabajo','personal')),
+    whatsapp boolean NOT NULL DEFAULT false,
+    number_ciphertext bytea NOT NULL, number_token bytea NOT NULL,
+    last4 text NOT NULL CHECK (last4 ~ '^[0-9]{4}$'),
+    actor_ref text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    removed_at timestamptz, removed_by text,
+    PRIMARY KEY(company_id,id),
+    FOREIGN KEY(company_id,person_id) REFERENCES hora.person,
+    CHECK (NOT whatsapp OR kind <> 'fijo'),
+    CHECK ((removed_at IS NULL) = (removed_by IS NULL) AND (removed_at IS NULL OR removed_at >= recorded_at))
+);
+CREATE UNIQUE INDEX phone_person ON hora.phone(company_id,person_id,number_token) WHERE removed_at IS NULL;
+CREATE UNIQUE INDEX phone_whatsapp ON hora.phone(company_id,number_token) WHERE whatsapp AND removed_at IS NULL;
+ALTER TABLE hora.phone ENABLE ROW LEVEL SECURITY;
+ALTER TABLE hora.phone FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant ON hora.phone
+    USING (company_id = nullif(current_setting('hora.company_id',true),'')::uuid);
+GRANT SELECT,INSERT,UPDATE(removed_at,removed_by) ON hora.phone TO attendance_app;
+-- END 0006
+UPDATE public.alembic_version SET version_num='0006' WHERE version_num='0005';
+\endif
+COMMIT;

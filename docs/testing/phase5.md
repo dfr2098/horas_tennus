@@ -54,6 +54,20 @@ Persona sin horario fijo, semana del 07/12/2026, límite 48 h y dobles hasta 9 h
 - Revisión visual en Chromium con una base temporal y la semana sintética, a 1024 px y a 390 px. Tablero de supervisión con aviso de jornada abierta, rol de turnos, horas extra con estado de autorización, jornadas, y Mi registro con entrada, pausa y salida reales. Sin desplazamiento horizontal en móvil. Se corrigieron tres detalles: la salida no pedía confirmación porque HTMX la lee del formulario y no del botón, las duraciones se partían en la tabla de 12 columnas y ahora usan horas:minutos, y la etiqueta de semana se partía en dos líneas.
 - Base principal respaldada antes de migrar y llevada a 0005. La empresa existente recibió sus cinco políticas anuales. Sin datos reales. Backend cerca de 42 MiB y base cerca de 82 MiB en reposo.
 
+## Revisión 0006 · teléfonos
+
+Autorizada el 17/12/2026 al aprobar la Fase 5, para preparar el vínculo de WhatsApp de la Fase 8. En la ficha del empleado administración y RH agregan y quitan teléfonos. Cada número se valida como mexicano a 10 dígitos, con o sin +52 o 521, y se guarda como +52 más 10 dígitos, cifrado, con huella para búsqueda y los últimos cuatro dígitos. Tipos móvil, fijo, trabajo y personal. Hasta cinco por persona, sin repetir número en la misma persona. La casilla de WhatsApp no admite fijo, y un número de WhatsApp vigente pertenece a una sola persona por empresa. Supervisión y auditoría ven el número enmascarado y la persona ve los suyos en Mi registro. Nadie registra ni quita sus propios teléfonos. Quitar conserva fecha y responsable.
+
+El teléfono no permite marcar por sí solo. Marcar por WhatsApp requerirá el vínculo por invitación y la validación de la API oficial en F8.
+
+- [check_0006.sql](../../database/check_0006.sql): duplicado por persona, WhatsApp único, fijo sin WhatsApp, tipos, últimos dígitos, baja con responsable, reactivación tras quitar, FK por empresa, privilegios sin borrado ni edición del número y RLS.
+- [test_phones.py](../../tests/test_phones.py): formatos aceptados y rechazados sin eco del dato.
+- workday_flow.py: alta con WhatsApp, repetido, WhatsApp de otra persona, mismo número sin WhatsApp en otra persona, fijo con WhatsApp, formato inválido, límite de cinco, cifrado en base, enmascarado para supervisión, vista propia, permisos 403, aislamiento y quitar.
+
+Resultado local 17/12/2026: 26 pruebas unitarias, probar-db, probar-acceso y probar-web con dieciséis bloques correctos. Base principal respaldada y llevada a 0006.
+
+Pendiente: importación CSV de teléfonos, edición del tipo, verificación del número por mensaje y supresión definitiva.
+
 ## Límites y pendientes
 
 Sin corrección de marcas ni recálculo de semana, que corresponde a incidencias en F9. Una jornada olvidada queda abierta y genera aviso a las 12 h, sin salida inventada. Sin descansos semanales, vacaciones, festivos, prima dominical ni permisos. Sin importes ni nómina. Sin traslado entre centros ni tiempo por proyecto. Sin medición del desfase del reloj del dispositivo. Los avisos se calculan al abrir el tablero, sin notificaciones. Los regímenes especiales y acuerdos de jornada requieren revisión jurídica antes de liquidar.

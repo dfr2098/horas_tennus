@@ -62,6 +62,9 @@
 <section class="panel">
   <h2>{{ me.name }}</h2>
   <p>Puesto: {{ me.position }} · Ingreso: {{ me.hired_on | fecha }}</p>
+  <h3>Mis teléfonos</h3>
+  {% with phone_rows=own_phones, manage=false %}{% include "_phones.html" %}{% endwith %}
+  <p class="muted">Para cambiarlos pide a Recursos humanos o usa <a href="/privacidad">Privacidad</a>.</p>
   <h3>Mis asignaciones</h3>
   {% include "_assignments.html" %}
 </section>

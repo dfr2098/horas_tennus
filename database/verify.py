@@ -42,7 +42,7 @@ def verify(alembic):
         """)
         if not old or old != migrated:
             raise ValueError("Se alteraron las relaciones originales")
-        for filename in ("check.sql", "check_restore.sql", "check_v7.sql", "check_0004.sql", "check_0005.sql"):
+        for filename in ("check.sql", "check_restore.sql", "check_v7.sql", "check_0004.sql", "check_0005.sql", "check_0006.sql"):
             db("psql", "-X", "-d", source, data=(BASE / filename).read_bytes())
         print("Migración repetida, aislamiento y restricciones correctos", flush=True)
         backup = db("pg_dump", "-Fc", source)
@@ -59,6 +59,6 @@ def verify(alembic):
         for _ in range(2):
             db("psql", "-X", "-d", "postgres", data=script.encode())
         alembic(["-x", "provision=yes", "upgrade", "head"], fresh)
-        for filename in ("check.sql", "check_restore.sql", "check_v7.sql", "check_0004.sql", "check_0005.sql"):
+        for filename in ("check.sql", "check_restore.sql", "check_v7.sql", "check_0004.sql", "check_0005.sql", "check_0006.sql"):
             db("psql", "-X", "-d", fresh, data=(BASE / filename).read_bytes())
         print("Instalación SQL repetible y compatible con Alembic")

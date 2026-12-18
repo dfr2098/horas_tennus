@@ -83,3 +83,15 @@ Contraste del 17/12/2026. La LFT consolidada descargada de Cámara de Diputados 
 |MX07|Obligación de hora exacta automática. La marca web usa la hora del servidor de base de datos y rechaza marcas anteriores a la última registrada. El desfase de reloj del dispositivo no se mide todavía en web. Alerta de reloj desviado pendiente de F13|
 |MX20|Obligación de registrar jornadas presenciales y de teletrabajo. La marca no pide ubicación y se guarda como sin ubicación. La zona horaria sale del centro o, sin centro, de la empresa. Semana mixta conciliada por persona con independencia de la modalidad. Conciliación entre dos centros con traslado pendiente de F6|
 |L02|Obligación de límites graduales. Tabla anual como política por empresa con vigencia. Cálculo de diurna, nocturna y mixta, máximos diarios, tope semanal ordinario, dobles hasta 4 h diarias en 4 días y tope anual del art. 66, triples hasta 4 h semanales, exceso sobre 12 h y siniestro sin recargo. Decisión técnica: semana de lunes a domingo, prorrateo por días en semana de transición, asignación cronológica y autorización previa del supervisor. Opción comercial descartada por la empresa: reporte de nómina. Descansos, vacaciones y festivos quedan para después de F5. Conciliación con prenómina y regímenes especiales pendiente de revisión jurídica|
+
+## Revisión 0006 · teléfonos de empleados
+
+Autorizada el 17/12/2026 para preparar el vínculo de WhatsApp. El [registro](../testing/phase5.md#revisión-0006--teléfonos), tests/test_phones.py y tests/workday_flow.py usan números ficticios.
+
+|ID|Control disponible y evidencia pendiente|
+|---|---|
+|P01|Obligación de finalidad y proporcionalidad. Finalidad declarada: contacto y canal de marcaje por WhatsApp. Campos mínimos: número, tipo y uso para WhatsApp, hasta cinco por persona. Base jurídica y necesidad por validar por el responsable|
+|P02|Obligación de informar. El aviso de privacidad de la empresa debe incluir el teléfono y su finalidad antes de registrarlo. El sistema no verifica el contenido del aviso|
+|P03, MX10|Número cifrado con la llave de datos y huella con llave aparte. Número completo solo para administración, RH y la propia persona, enmascarado para supervisión y auditoría. Lectura completa auditada, RLS y sin borrado por el rol de aplicación|
+|P04|Rectificación y cancelación mediante RH o solicitud ARCO. Quitar un teléfono conserva fecha y responsable. Supresión definitiva pendiente del procedimiento de conservación de F12|
+|MX08|Decisión técnica: el teléfono no identifica a la persona. Un número de WhatsApp pertenece a una sola persona por empresa para evitar ambigüedad, pero marcar por WhatsApp exigirá el vínculo por invitación de F8|

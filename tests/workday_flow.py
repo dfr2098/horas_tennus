@@ -207,4 +207,44 @@ def run():
     assert "Turno no disponible" in text
     _, text = other.go(f"/rol?semana={today}")
     assert "Persona" not in text
-    print("OK · permisos por rol y aislamiento de jornadas entre empresas")
+    print("OK · permisos por rol y aislamiento de jornadas entre empresas", flush=True)
+
+    phone = {"numero": "55 1234 5678", "tipo": "movil", "whatsapp": "1"}
+    admin.post(f"/empleados/{shifted}/telefonos", phone)
+    _, text = admin.go(f"/empleados/{shifted}?ok=telefono")
+    assert "Teléfono registrado" in text and "+525512345678" in text and "Para marcar" in text
+    _, text = admin.post(f"/empleados/{shifted}/telefonos", {**phone, "numero": "+52 1 55 1234 5678"}, 422)
+    assert "ya está registrado para esta persona" in text
+    _, text = admin.post(f"/empleados/{free}/telefonos", phone, 422)
+    assert "WhatsApp ya está registrado para otra persona" in text
+    admin.post(f"/empleados/{free}/telefonos", {**phone, "whatsapp": ""})
+    _, text = admin.post(f"/empleados/{free}/telefonos", {**phone, "numero": "33 2222 1111", "tipo": "fijo"}, 422)
+    assert "fijo no puede usarse para WhatsApp" in text
+    _, text = admin.post(f"/empleados/{free}/telefonos", {**phone, "numero": "98765"}, 422)
+    assert "Teléfono no válido" in text and "98765" not in text
+    for n in range(4):
+        admin.post(f"/empleados/{shifted}/telefonos", {"numero": f"81 2345 678{n}", "tipo": "trabajo"})
+    _, text = admin.post(f"/empleados/{shifted}/telefonos", {"numero": "81 2345 6789", "tipo": "trabajo"}, 422)
+    assert "Máximo 5 teléfonos" in text
+    with tenant(company) as db:
+        stored = db.execute("""SELECT number_ciphertext,last4 FROM hora.phone p JOIN hora.employment e
+            ON (e.company_id,e.person_id)=(p.company_id,p.person_id) WHERE e.id=%s AND p.whatsapp""",
+                            (shifted,)).fetchone()
+        assert stored["last4"] == "5678" and b"5512345678" not in bytes(stored["number_ciphertext"])
+    _, text = boss.go(f"/empleados/{shifted}")
+    assert "•••• 5678" in text and "+525512345678" not in text and "Agregar teléfono" not in text
+    boss.post(f"/empleados/{shifted}/telefonos", {**phone, "numero": "55 9999 0000"}, 403)
+    _, text = worker.go("/mi")
+    assert "Mis teléfonos" in text and "+525512345678" in text and "/quitar" not in text
+    worker.post(f"/empleados/{shifted}/telefonos", {**phone, "numero": "55 9999 0000"}, 403)
+    _, text = admin.go(f"/empleados/{shifted}")
+    whatsapp = re.search(rf'/telefonos/({UUID})/quitar', text).group(1)
+    other.post(f"/telefonos/{whatsapp}/quitar", status=422)
+    response, _ = admin.post(f"/telefonos/{whatsapp}/quitar")
+    assert location(response) == f"/empleados/{shifted}?ok=telefono_quitado"
+    _, text = admin.go(f"/empleados/{shifted}")
+    assert "+525512345678" not in text
+    admin.post(f"/telefonos/{whatsapp}/quitar", status=422)
+    admin.post(f"/empleados/{free}/telefonos", {**phone, "numero": "+52 55 1234 5678"}, 422)
+    admin.post(f"/empleados/{free}/telefonos", {**phone, "numero": "55 1234 5600"})
+    print("OK · teléfonos cifrados, WhatsApp único por persona, enmascarados fuera de RH y aislados")

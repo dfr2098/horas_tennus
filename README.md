@@ -72,6 +72,6 @@ Desde la raíz usa `make` o `python3 hora.py` para abrir el menú. En Windows us
 |make version|Consultar versión Alembic|
 |make probar-db|Ensayar instalación y restauración en tres bases desechables del clúster local|
 
-En un volumen nuevo la imagen crea la base configurada en POSTGRES_DB. El script comprueba su existencia e instala las revisiones hasta 0005. Con un volumen existente ejecuta `make crear-db` para aplicar el script manualmente. Se ejecuta con permisos administrativos, revisa el archivo antes de usarlo. No borra datos ni crea tablas laborales.
+En un volumen nuevo la imagen crea la base configurada en POSTGRES_DB. El script comprueba su existencia e instala las revisiones hasta 0006. Con un volumen existente ejecuta `make crear-db` para aplicar el script manualmente. Se ejecuta con permisos administrativos, revisa el archivo antes de usarlo. No borra datos ni crea tablas laborales.
 
 El [prompt de diseño](docs/architecture/prompt_db.md) se edita por separado. Para guardarlo con el contexto documental usa `make prompt > prompt_hora.md`.

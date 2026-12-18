@@ -18,9 +18,9 @@ from pydantic import ValidationError
 import psycopg
 
 from . import catalog, workday
-from .directory import (Activate, Employee, Grant, Invitation, Login, add_grant, disable_account,
-                        employees, end_employment, hire_employee, invite_account, open_privacy,
-                        privacy_requests, resolve_request, revoke_grant)
+from .directory import (PHONE_KINDS, Activate, Employee, Grant, Invitation, Login, add_grant, add_phone,
+                        disable_account, employees, end_employment, hire_employee, invite_account, open_privacy,
+                        phones, privacy_requests, remove_phone, resolve_request, revoke_grant)
 from .security import audit, authenticate, burn_verification, company_by_code, has, session_scope, unauthorized
 
 router = APIRouter(include_in_schema=False)
@@ -49,7 +49,8 @@ NOTICES = {"alta": "Empleado registrado", "baja": "Baja registrada", "asignada":
            "version": "Nueva versión del horario registrada", "rol": "Rol agregado", "revocado": "Rol revocado",
            "deshabilitada": "Cuenta deshabilitada", "solicitud": "Solicitud registrada",
            "resuelta": "Solicitud resuelta", "autorizada": "Autorización registrada",
-           "turno": "Turno programado", "turno_cancelado": "Turno cancelado", **workday.DONE}
+           "turno": "Turno programado", "turno_cancelado": "Turno cancelado", "telefono": "Teléfono registrado",
+           "telefono_quitado": "Teléfono quitado", **workday.DONE}
 KINDS = {"acceso": "Acceso", "rectificacion": "Rectificación", "cancelacion": "Cancelación",
          "oposicion": "Oposición"}
 
@@ -83,7 +84,8 @@ ASSETS = {f.name: f"/static/{f.name}?v={sha256(f.read_bytes()).hexdigest()[:12]}
 templates.env.globals.update(ASSETS=ASSETS, ROLES=ROLES, SITE_KINDS=catalog.SITE_KINDS, MODALITIES=catalog.MODALITIES,
                              WEEKDAYS=catalog.WEEKDAYS, ZONES=catalog.ZONES, KINDS=KINDS,
                              DAY_TYPES=workday.DAY_TYPES, OVERTIME=workday.OVERTIME, PLANNING=workday.PLANNING,
-                             AUTH_KINDS=workday.AUTH_KINDS, auth_status=workday.auth_status, timedelta=timedelta)
+                             AUTH_KINDS=workday.AUTH_KINDS, PHONE_KINDS=PHONE_KINDS, auth_status=workday.auth_status,
+                             timedelta=timedelta)
 templates.env.filters.update(hours=hours, fecha=day_label, dur=duration, hm=clock, local=local_time)
 
 
@@ -284,6 +286,7 @@ def mine_page(request, db, u, status=200, **extra):
         rows = employees(db, u, u["employment_id"], 1)
         me = rows[0] if rows else None
         assigned = catalog.assignments(db, u, u["employment_id"])
+        extra.setdefault("own_phones", phones(db, u, u["employment_id"]))
         active = workday.active_assignments(db, u["employment_id"], u["today"])
         shift = workday.open_shift(db, u["employment_id"])
         recent = workday.shifts(db, u, workday.week_start(u["today"]), [u["employment_id"]]) if me else []
@@ -442,7 +445,7 @@ def employee_detail(request, db, u, employee_id, status=200, **extra):
     options = {}
     if has(u, "admin", "rh"):
         options = dict(sites=catalog.sites(db), projects=catalog.projects(db), schedules=catalog.schedules(db))
-    return page(request, "employee.html", u, status, e=rows[0],
+    return page(request, "employee.html", u, status, e=rows[0], phones=phones(db, u, employee_id),
                 assigned=catalog.assignments(db, u, employee_id), **options, **extra)
 
 
@@ -536,6 +539,27 @@ def assignment_create(request: Request, employee_id: UUID, form=Depends(posted),
     if error:
         return employee_detail(request, db, u, employee_id, 422, error=error)
     return back(f"/empleados/{employee_id}", "asignada")
+
+
+@router.post("/empleados/{employee_id}/telefonos")
+def phone_add(request: Request, employee_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh")
+    _, error = attempt(db, lambda: add_phone(db, u, employee_id, form.get("numero"), form.get("tipo"),
+                                             form.get("whatsapp") == "1"))
+    if error:
+        return employee_detail(request, db, u, employee_id, 422, error=error)
+    return back(f"/empleados/{employee_id}", "telefono")
+
+
+@router.post("/telefonos/{phone_id}/quitar")
+def phone_remove(request: Request, phone_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh")
+    employee_id, error = attempt(db, lambda: remove_phone(db, u, phone_id))
+    if error:
+        raise HTTPException(422, error)
+    return back(f"/empleados/{employee_id}", "telefono_quitado")
 
 
 @router.post("/asignaciones/{assignment_id}/terminar")

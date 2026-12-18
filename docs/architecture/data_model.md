@@ -6,6 +6,7 @@ Cada entidad privada lleva empresa y clave interna opaca. Referencias compuestas
 |---|---|
 |Empresa 1:N centro, persona 1:N relación por empresa|Razón, RFC o patronal, nombre, CURP protegida, alta, baja, puesto, régimen, excepción motivada. Reingreso crea relación|
 |Relación 1:N acuerdo, capacitación, asignación, vínculo|Instrumento, versión, evidencia de ambas partes, vigencia, canal, cuenta, fecha de revocación. Un vínculo activo por identidad y ámbito. Resolver ambigüedad antes de marcar|
+|Persona 1:N teléfono|Desde 0006. Tipo, uso para WhatsApp, número cifrado, huella y últimos cuatro dígitos, alta y baja con responsable. Un número de WhatsApp vigente por persona y empresa|
 |Usuario N:M rol por ámbito|Empresa, centro o proyecto, permisos y vigencia|
 |Cliente 1:N sitio 1:N versión geográfica|Zona IANA, polígono, exclusión, tolerancia, resolución y celdas H3|
 |Proyecto N:M relación vía asignación|Cliente, sitio, cuadrilla, supervisor, intervalo, horario y modalidad|
