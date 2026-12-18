@@ -123,18 +123,25 @@ def burn_verification():
         slots.release()
 
 
+# Intentos fallidos por cuenta. Al llegar al límite solo administración reactiva el acceso.
+LOGIN_ATTEMPTS = 5
+ACCOUNT_LOCKED = ("Cuenta bloqueada por intentos fallidos. "
+                  "Administración debe reactivar el acceso")
+
+
 def authenticate(data, activate=False):
     if not slots.acquire(timeout=2):
         raise HTTPException(429, "Reintenta más tarde")
     try:
+        locked_out = False
         with tenant(data.company_id) as db:
             row = db.execute("""
                 SELECT *,blocked_until>now() blocked,invitation_until>now() pending
                 FROM hora.account WHERE login_ref=%s AND disabled_at IS NULL
                 FOR UPDATE""", (data.login,)).fetchone()
             if row and row["blocked"]:
-                raise HTTPException(429, "Reintenta más tarde")
-            if activate:
+                locked_out = True
+            elif activate:
                 valid = (row and row["pending"] and row["invitation_hash"] and
                          hmac.compare_digest(row["invitation_hash"], digest(data.code)))
                 if valid:
@@ -146,6 +153,15 @@ def authenticate(data, activate=False):
                     return {"totp_secret": seed}
                 if row and not row["invitation_hash"]:
                     raise unauthorized()
+                if row:
+                    locked = db.execute("""UPDATE hora.account SET failures=failures+1,
+                        blocked_until=CASE WHEN failures+1 >= %s THEN timestamptz '9999-12-31'
+                                           ELSE blocked_until END
+                        WHERE id=%s RETURNING blocked_until > now() AS locked""",
+                                        (LOGIN_ATTEMPTS, row["id"])).fetchone()
+                    audit(db, data.company_id, "anonymous", "auth.denied", row["id"])
+                    if locked and locked["locked"]:
+                        locked_out = True
             else:
                 try:
                     hasher.verify((row and row["password_hash"]) or dummy_hash, data.password.get_secret_value())
@@ -166,12 +182,21 @@ def authenticate(data, activate=False):
                         (data.company_id, row["id"], digest(token))).fetchone()
                     audit(db, data.company_id, row["id"], "session.opened", session["id"])
                     return {"access_token": token, "token_type": "bearer", "expires_in": 28800}
-            if row:
-                db.execute("""UPDATE hora.account SET
-                    blocked_until=CASE WHEN failures>=4 THEN now()+interval '15 minutes' END,
-                    failures=(failures+1)%%5 WHERE id=%s""", (row["id"],))
-                audit(db, data.company_id, "anonymous", "auth.denied", row["id"])
-        # El fallo debe persistir antes de responder 401.
+                if row:
+                    locked = db.execute("""UPDATE hora.account SET failures=failures+1,
+                        blocked_until=CASE WHEN failures+1 >= %s THEN timestamptz '9999-12-31'
+                                           ELSE blocked_until END
+                        WHERE id=%s RETURNING blocked_until > now() AS locked""",
+                                        (LOGIN_ATTEMPTS, row["id"])).fetchone()
+                    audit(db, data.company_id, "anonymous", "auth.denied", row["id"])
+                    if locked and locked["locked"]:
+                        db.execute("""UPDATE hora.session SET revoked_at=now()
+                            WHERE account_id=%s AND revoked_at IS NULL""", (row["id"],))
+                        audit(db, data.company_id, "anonymous", "account.locked", row["id"])
+                        locked_out = True
+        # El fallo o el bloqueo deben quedar guardados antes de responder.
+        if locked_out:
+            raise HTTPException(429, ACCOUNT_LOCKED)
         raise unauthorized()
     finally:
         slots.release()

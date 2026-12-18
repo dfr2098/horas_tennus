@@ -39,6 +39,7 @@
       <td data-label="Persona">{{ a.name or "—" }}</td>
       <td data-label="Estado">
         {% if a.disabled_at %}<span class="tag off">Deshabilitada</span>
+        {% elif a.locked %}<span class="tag off">Bloqueada · {{ a.failures }} intentos</span>
         {% elif a.activated %}<span class="tag on">Activa</span>
         {% elif a.pending %}<span class="tag">Invitación pendiente</span>
         {% else %}<span class="tag off">Invitación vencida</span>{% endif %}
@@ -55,6 +56,11 @@
       </td>
       <td data-label="Acciones">
         {% if not a.disabled_at and a.id != u.id %}
+        {% if a.locked %}
+        <form method="post" action="/usuarios/{{ a.id }}/reactivar" hx-confirm="¿Reactivar el acceso de esta cuenta?">
+          <input type="hidden" name="csrf" value="{{ u.csrf }}"><button type="submit" class="small">Reactivar acceso</button>
+        </form>
+        {% endif %}
         <details>
           <summary>Agregar rol</summary>
           <form method="post" action="/usuarios/{{ a.id }}/roles" class="stack">

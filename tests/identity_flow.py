@@ -118,9 +118,18 @@ def run():
     api(resolve,200,{"decision_ref":"test"},one)
     assert api("privacy/requests",token=emp)[0]["resolved_at"]
     assert not api("privacy/requests",token=two)
-    for _ in range(5):
+    for _ in range(4):
         api("login",401,dict(company_id=str(a),login="persona2",password=password+"x",otp="000000"))
+    api("login",429,dict(company_id=str(a),login="persona2",password=password+"x",otp="000000"))
     api("login",429,dict(company_id=str(a),login="persona2",password=password,otp="000000"))
+    with tenant(a) as scoped:
+        from app.directory import unlock_account
+        admin_id = scoped.execute("SELECT id FROM hora.account WHERE login_ref='root'").fetchone()["id"]
+        locked = scoped.execute(
+            "SELECT id,otp_key FROM hora.account WHERE login_ref='persona2'").fetchone()
+        unlock_account(scoped, {"company_id": a, "id": admin_id}, locked["id"])
+        seed = cipher().decrypt(locked["otp_key"]).decode()
+    api("login",200,dict(company_id=str(a),login="persona2",password=password,otp=pyotp.TOTP(seed).now()))
     api("employees/"+eid+"/end",data={"reason":"prueba"},token=one)
     for token in (emp,hr,auditor,multi):
         api("me",401,token=token)

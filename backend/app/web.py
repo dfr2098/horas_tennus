@@ -20,7 +20,7 @@ import psycopg
 from . import catalog, leave, territory, workday
 from .directory import (PHONE_KINDS, Activate, Employee, Grant, Invitation, Login, add_grant, add_phone,
                         disable_account, employees, end_employment, hire_employee, invite_account, open_privacy,
-                        phones, privacy_requests, remove_phone, resolve_request, revoke_grant)
+                        phones, privacy_requests, remove_phone, resolve_request, revoke_grant, unlock_account)
 from .security import audit, authenticate, burn_verification, company_by_code, has, session_scope, unauthorized
 
 router = APIRouter(include_in_schema=False)
@@ -47,7 +47,8 @@ NOTICES = {"alta": "Empleado registrado", "baja": "Baja registrada", "asignada":
            "cerrada": "Asignación cerrada", "cliente": "Cliente registrado", "centro": "Centro registrado",
            "proyecto": "Proyecto registrado", "horario": "Horario registrado",
            "version": "Nueva versión del horario registrada", "rol": "Rol agregado", "revocado": "Rol revocado",
-           "deshabilitada": "Cuenta deshabilitada", "solicitud": "Solicitud registrada",
+           "deshabilitada": "Cuenta deshabilitada", "reactivada": "Cuenta reactivada por administración",
+           "solicitud": "Solicitud registrada",
            "resuelta": "Solicitud resuelta", "autorizada": "Autorización registrada",
            "turno": "Turno programado", "turno_cancelado": "Turno cancelado", "telefono": "Teléfono registrado",
            "telefono_quitado": "Teléfono quitado", "ausencia": "Solicitud enviada a Recursos humanos",
@@ -220,9 +221,15 @@ def login_submit(request: Request, form=Depends(posted)):
     except (HTTPException, ValidationError) as error:
         busy = getattr(error, "status_code", 401) == 429
         saved = remembered(request)
+        detail = getattr(error, "detail", None)
+        if busy and isinstance(detail, str):
+            message = detail
+        elif busy:
+            message = "Demasiados intentos. Espera unos minutos"
+        else:
+            message = "Datos de acceso incorrectos"
         return page(request, "login.html", status=429 if busy else 401, empresa=code, usuario=login,
-                    saved=saved if saved == (code, login) else None,
-                    error="Demasiados intentos. Espera unos minutos" if busy else "Datos de acceso incorrectos")
+                    saved=saved if saved == (code, login) else None, error=message)
     response = RedirectResponse("/", 303)
     response.set_cookie(COOKIE, token, max_age=28800, httponly=True, secure=SECURE, samesite="strict", path="/")
     if form.get("recordar") and re.fullmatch(LOGIN_RE, login):
@@ -684,7 +691,7 @@ def assignment_end(request: Request, assignment_id: UUID, form=Depends(posted), 
 
 def users_page(request, db, u, status=200, **extra):
     accounts = db.execute("""SELECT a.id,a.login_ref,a.disabled_at,a.invitation_until>now() pending,
-            a.password_hash IS NOT NULL activated,p.name,
+            a.password_hash IS NOT NULL activated,a.failures,a.blocked_until > now() locked,p.name,
             coalesce(json_agg(json_build_object('id',g.id,'role',g.role_name,'site',s.name,'project',pr.name)
                 ORDER BY g.role_name) FILTER (WHERE g.id IS NOT NULL),'[]') grants
         FROM hora.account a
@@ -693,7 +700,8 @@ def users_page(request, db, u, status=200, **extra):
         LEFT JOIN hora.role_grant g ON (g.company_id,g.account_id)=(a.company_id,a.id) AND g.valid @> now()
         LEFT JOIN hora.site s ON (s.company_id,s.id)=(g.company_id,g.site_id)
         LEFT JOIN hora.project pr ON (pr.company_id,pr.id)=(g.company_id,g.project_id)
-        GROUP BY a.company_id,a.id,p.name ORDER BY a.disabled_at IS NOT NULL,a.login_ref""").fetchall()
+        GROUP BY a.company_id,a.id,p.name
+        ORDER BY a.disabled_at IS NOT NULL, (a.blocked_until > now()) DESC NULLS LAST, a.login_ref""").fetchall()
     return page(request, "users.html", u, status, accounts=accounts,
                 people=employees(db, u, limit=500, status="activos"),
                 sites=catalog.sites(db), projects=catalog.projects(db), **extra)
@@ -744,6 +752,14 @@ def user_disable(request: Request, account_id: UUID, ctx=Depends(web_user)):
     need(u, "admin")
     _, error = attempt(db, lambda: disable_account(db, u, account_id))
     return users_page(request, db, u, 422, error=error) if error else back("/usuarios", "deshabilitada")
+
+
+@router.post("/usuarios/{account_id}/reactivar")
+def user_unlock(request: Request, account_id: UUID, ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin")
+    _, error = attempt(db, lambda: unlock_account(db, u, account_id))
+    return users_page(request, db, u, 422, error=error) if error else back("/usuarios", "reactivada")
 
 
 # Organización y horarios
