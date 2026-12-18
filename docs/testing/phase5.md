@@ -1,6 +1,6 @@
 # Fase 5 · Jornadas y horas extra · 0005
 
-Alcance local autorizado el 17/12/2026. Marcaje web con hora del servidor, cálculo de jornada diurna, nocturna y mixta, ordinario, horas dobles, triples, exceso legal y siniestro, autorización previa de horas extra por supervisión, avisos de límites solo para supervisión, rol de turnos y planificación libre. Sin reporte de nómina por decisión de la empresa. Vacaciones, descanso semanal, festivos y permisos quedan para después de esta fase. Reglas y decisiones en [labor_rules.md](../regulations/labor_rules.md#fase-5--cálculo-implementado).
+Alcance local autorizado el 17/12/2026. Marcaje web con hora del servidor, cálculo de jornada diurna, nocturna y mixta, ordinario, horas dobles, triples, exceso legal y siniestro, autorización previa de horas extra por supervisión, avisos de límites solo para supervisión, rol de turnos y planificación libre. Sin reporte de nómina por decisión de la empresa. Vacaciones, descanso semanal, festivos y permisos se agregaron después en la [revisión 0007](absences.md). Reglas y decisiones en [labor_rules.md](../regulations/labor_rules.md#fase-5--cálculo-implementado).
 
 ## Puesta en marcha
 

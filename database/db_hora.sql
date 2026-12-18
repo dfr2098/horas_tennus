@@ -608,3 +608,76 @@ GRANT SELECT,INSERT,UPDATE(removed_at,removed_by) ON hora.phone TO attendance_ap
 UPDATE public.alembic_version SET version_num='0006' WHERE version_num='0005';
 \endif
 COMMIT;
+
+BEGIN;
+SELECT pg_advisory_xact_lock(812041);
+SELECT EXISTS (SELECT FROM public.alembic_version WHERE version_num='0006') AS actualizar \gset
+\if :actualizar
+-- BEGIN 0007
+-- Días de descanso obligatorio agregados por la empresa. Los del art. 74 I a VIII se calculan en la aplicación.
+CREATE TABLE hora.holiday (
+    company_id uuid NOT NULL REFERENCES hora.company, id uuid DEFAULT hora.uuid_v7(), day date NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('eleccion','empresa')),
+    name text NOT NULL CHECK (btrim(name) <> '' AND length(name) <= 120),
+    actor_ref text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    removed_at timestamptz, removed_by text,
+    PRIMARY KEY(company_id,id),
+    CHECK ((removed_at IS NULL) = (removed_by IS NULL) AND (removed_at IS NULL OR removed_at >= recorded_at))
+);
+CREATE UNIQUE INDEX holiday_day ON hora.holiday(company_id,day) WHERE removed_at IS NULL;
+-- Solicitudes de vacaciones y permisos. El motivo del permiso lo escribe la persona y se guarda cifrado.
+CREATE TABLE hora.leave_request (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), employment_id uuid NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('vacaciones','permiso')),
+    first_day date NOT NULL, last_day date NOT NULL, days integer NOT NULL CHECK (days >= 0),
+    reason_ciphertext bytea, actor_ref text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(company_id,id),
+    FOREIGN KEY(company_id,employment_id) REFERENCES hora.employment,
+    CHECK (last_day >= first_day AND last_day - first_day < 366 AND days <= last_day - first_day + 1),
+    CHECK (kind <> 'permiso' OR reason_ciphertext IS NOT NULL),
+    CHECK (kind <> 'vacaciones' OR days > 0)
+);
+CREATE INDEX leave_request_days ON hora.leave_request(company_id,employment_id,first_day);
+CREATE INDEX leave_request_month ON hora.leave_request(company_id,first_day,last_day);
+CREATE TABLE hora.leave_decision (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), request_id uuid NOT NULL,
+    status text NOT NULL CHECK (status IN ('aprobada','rechazada','cancelada','revocada')),
+    note text CHECK (note IS NULL OR (btrim(note) <> '' AND length(note) <= 300)),
+    actor_ref text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(company_id,id),
+    FOREIGN KEY(company_id,request_id) REFERENCES hora.leave_request,
+    CHECK (status NOT IN ('rechazada','revocada') OR note IS NOT NULL)
+);
+CREATE UNIQUE INDEX leave_decided ON hora.leave_decision(company_id,request_id) WHERE status <> 'revocada';
+CREATE UNIQUE INDEX leave_revoked ON hora.leave_decision(company_id,request_id) WHERE status = 'revocada';
+CREATE FUNCTION hora.leave_revocation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.status = 'revocada' AND NOT EXISTS (SELECT FROM hora.leave_decision d
+            WHERE (d.company_id,d.request_id) = (NEW.company_id,NEW.request_id) AND d.status = 'aprobada') THEN
+        RAISE EXCEPTION 'Solo se revoca una ausencia aprobada' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER leave_revocation BEFORE INSERT ON hora.leave_decision
+    FOR EACH ROW EXECUTE FUNCTION hora.leave_revocation();
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['holiday','leave_request','leave_decision'] LOOP
+        EXECUTE format('ALTER TABLE hora.%I ENABLE ROW LEVEL SECURITY',t);
+        EXECUTE format('ALTER TABLE hora.%I FORCE ROW LEVEL SECURITY',t);
+        EXECUTE format('CREATE POLICY tenant ON hora.%I USING
+            (company_id = nullif(current_setting(''hora.company_id'',true),'''')::uuid)',t);
+    END LOOP;
+    FOREACH t IN ARRAY ARRAY['leave_request','leave_decision'] LOOP
+        EXECUTE format('CREATE TRIGGER protect_history BEFORE UPDATE OR DELETE OR TRUNCATE ON hora.%I
+            FOR EACH STATEMENT EXECUTE FUNCTION hora.reject_change()',t);
+    END LOOP;
+END $$;
+GRANT SELECT,INSERT ON hora.leave_request,hora.leave_decision TO attendance_app;
+GRANT SELECT,INSERT,UPDATE(removed_at,removed_by) ON hora.holiday TO attendance_app;
+-- END 0007
+UPDATE public.alembic_version SET version_num='0007' WHERE version_num='0006';
+\endif
+COMMIT;

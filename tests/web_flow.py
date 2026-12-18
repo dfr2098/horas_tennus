@@ -203,5 +203,6 @@ def run():
 
 
 if __name__ == "__main__":
+    from tests.leave_flow import run as leaves
     from tests.workday_flow import run as workdays
-    serve(run, workdays)
+    serve(run, workdays, leaves)

@@ -59,6 +59,30 @@
 </section>
 {% endif %}
 
+<section class="panel" id="ausencias">
+  <h2>Vacaciones y permisos</h2>
+  {% include "_balance.html" %}
+  <details {% if leave_error %}open{% endif %}>
+    <summary>Solicitar vacaciones o permiso</summary>
+    <form method="post" action="/mi/ausencias" class="stack">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      <div class="fields">
+        <label>Tipo
+          <select name="tipo">{% for k, v in LEAVE_KINDS.items() %}<option value="{{ k }}" {% if draft and draft.tipo == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+        </label>
+        <label>Desde <input type="date" name="desde" required value="{{ draft.desde if draft else '' }}"></label>
+        <label>Hasta <input type="date" name="hasta" required value="{{ draft.hasta if draft else '' }}"></label>
+        <label>Motivo (obligatorio en permisos) <input name="motivo" maxlength="300" value="{{ draft.motivo if draft else '' }}"></label>
+      </div>
+      <p class="muted">Recursos humanos aprueba o rechaza. El motivo solo lo ven tú y Recursos humanos; no escribas diagnósticos ni datos médicos. Se cuentan los días laborables sin días de descanso obligatorio.</p>
+      <div class="actions"><button type="submit">Solicitar</button></div>
+    </form>
+  </details>
+  <h3>Mis solicitudes</h3>
+  {% with leave_rows=own_leave, actions=true %}{% include "_leave_rows.html" %}{% endwith %}
+  {% if upcoming %}<p class="muted">Próximos días de descanso obligatorio: {% for h in upcoming %}{{ h.day | fecha }} {{ h.name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
 <section class="panel">
   <h2>{{ me.name }}</h2>
   <p>Puesto: {{ me.position }} · Ingreso: {{ me.hired_on | fecha }}</p>

@@ -13,6 +13,7 @@
   <a class="stat" href="/horarios"><b>{{ stats.schedules }}</b>Horarios</a>
   {% if "admin" in u.roles %}<a class="stat" href="/usuarios"><b>{{ stats.accounts }}</b>Cuentas activas</a>{% endif %}
   <a class="stat" href="/privacidad"><b>{{ stats.arco }}</b>Solicitudes ARCO abiertas</a>
+  <a class="stat" href="/ausencias"><b>{{ stats.leave }}</b>Vacaciones y permisos por decidir</a>
 </div>
 <section class="panel">
   <h2>Siguientes pasos</h2>
@@ -30,7 +31,7 @@
   {% if alerts %}
   <ul class="alerts">{% for name, text, tone in alerts %}<li><span class="tag {{ tone }}">{{ name }}</span> {{ text }}</li>{% endfor %}</ul>
   {% else %}<p class="muted">Sin avisos en tu equipo esta semana.</p>{% endif %}
-  <p class="muted"><a href="/horas-extra">Autorizar horas extra</a> · <a href="/rol">Rol de turnos</a> · <a href="/jornadas">Jornadas</a></p>
+  <p class="muted"><a href="/horas-extra">Autorizar horas extra</a> · <a href="/rol">Rol de turnos</a> · <a href="/jornadas">Jornadas</a> · <a href="/ausencias">Vacaciones y permisos</a></p>
 </section>
 <section class="panel">
   <h2>Mi equipo asignado hoy</h2>

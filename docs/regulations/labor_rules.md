@@ -1,4 +1,4 @@
-# Reglas versionadas · L02, MX03, MX04, MX06, MX22
+# Reglas versionadas · L02, L04–L07, MX03, MX04, MX06, MX22
 
 Consultar la matriz para fuentes y alcance. Separar fecha de obligatoriedad del medio electrónico de los límites de jornada. Reforma LFT 01/05/2026, transitorios segundo y cuarto. Horas semanales generales y tramo extraordinario del art. 66.
 
@@ -34,6 +34,29 @@ Orden de cálculo al registrar la salida. Primero se suman los tramos de trabajo
 |Pausa marcada se descuenta del tiempo efectivo|Si la persona no puede salir durante la pausa debe marcar trabajo continuo. Validar con RH caso por caso|
 
 Avisos para supervisión dentro de su ámbito: extra sin autorización o parcial, triples, exceso legal, 80 % del límite semanal sin extra, y jornada abierta más de 12 h. No se generan reportes de nómina ni importes, por decisión de la empresa.
+
+## Revisión 0007 · vacaciones, permisos y días de descanso
+
+[leave.py](../../backend/app/leave.py). Fuentes: LFT arts. 69–81, 132 XXVII Bis y 170, texto con última reforma 14/05/2026, sin cambios al 17/12/2026. Filas L04 a L07 de la matriz.
+
+Vacaciones (art. 76): al cumplir cada año de servicio se ganan 12, 14, 16, 18 y 20 días laborables del primero al quinto año, y desde el sexto 2 más por cada 5 años: 22 del sexto al décimo, 24 del undécimo al decimoquinto, y así sucesivamente. Cada periodo debe concederse dentro de los seis meses siguientes al aniversario (art. 81). Los días aprobados se descuentan del periodo más antiguo. Una solicitud no puede exceder los días ganados a la fecha de inicio menos los aprobados y los pendientes.
+
+Días de descanso obligatorio (art. 74): 1 de enero, primer lunes de febrero, tercer lunes de marzo, 1 de mayo, 16 de septiembre, tercer lunes de noviembre, 1 de octubre cada seis años desde 2024, 25 de diciembre y jornada electoral. Antes de 2024 la transmisión del Ejecutivo era el 1 de diciembre en los mismos años.
+
+|Decisión técnica o de la empresa para revisión jurídica|Motivo|
+|---|---|
+|Solo RH aprueba, rechaza o revoca; nadie decide lo propio|Decisión de la empresa del 17/12/2026. Supervisión consulta sin ver motivos|
+|Días laborables: con horario semanal, los días del horario; con rol o sin horario fijo, de lunes a sábado|La empresa no registra días de descanso. Art. 69 exige uno por cada seis y art. 71 sugiere domingo. RH revisa el conteo al aprobar|
+|Los días de descanso obligatorio no cuentan como laborables|Art. 74. Un día agregado después de la solicitud no cambia los días ya contados|
+|Saldo solo con la fecha de ingreso registrada|Decisión de la empresa. La antigüedad anterior no se captura; se corrige con la fecha de ingreso correcta en el alta|
+|Los días vencidos no se pierden|La LFT no prevé caducidad dentro del sistema. Se señala el plazo del art. 81 para que RH actúe; la prescripción la valora el área jurídica|
+|Sin forzar 12 días continuos|Art. 78 deja la distribución a potestad de la persona trabajadora. Se informa en pantalla|
+|Vacaciones desde hoy; permisos hasta 30 días atrás; periodos de hasta 180 días|Permite registrar un permiso ya ocurrido sin abrir correcciones de periodos antiguos, que corresponden a F9|
+|Se revoca solo antes del inicio|Una ausencia en curso se ajusta como incidencia en F9 para no reescribir lo ocurrido|
+|Permiso con motivo libre, sin catálogo ni duración legal automática|Decisión de la empresa. RH valida paternidad, maternidad, adopción o incapacidad al aprobar|
+|Aviso de siete días seguidos con jornada en las últimas dos semanas|Art. 69. Solo supervisión de su ámbito. No bloquea la marca|
+|Aviso de jornada en fecha con ausencia aprobada|Evita que una ausencia aprobada oculte trabajo efectivo. La marca nunca se rechaza|
+|Marcas Festivo y Domingo en jornadas, sin importes|Arts. 71, 73 y 75. La prima y el salario doble los calcula nómina fuera del sistema|
 
 ## Aplicabilidad
 

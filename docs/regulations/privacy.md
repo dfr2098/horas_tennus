@@ -9,6 +9,7 @@ Antes del alta identificar responsable, encargado y terceros por flujo. Document
 |Controles y pagos aplicables|RH y auditor autorizado|Último año y año posterior a extinción. Bloquear purga ante litigio|
 |Cuenta de chat y vínculo|Autenticación, acceso restringido|Revocar al desvincular, separar evidencia histórica|
 |Teléfono de la persona, desde 0006|Contacto y preparación del vínculo de WhatsApp para marcar. Cifrado, con huella para búsqueda y últimos cuatro dígitos. Número completo solo para administración, RH y la propia persona. Nunca identifica ni autentica por sí solo|Quitar marca fecha y responsable sin borrar el historial. Cancelación ARCO por procedimiento del responsable|
+|Vacaciones y permisos, desde 0007|Gestión de ausencias e incidencias del registro. Periodo, días y decisión en claro. El motivo del permiso lo escribe la persona, puede revelar datos de salud y se guarda cifrado; solo lo leen la persona y RH, con lectura auditada. La pantalla pide no escribir diagnósticos y no se suben documentos médicos|Historial de solo inserción conservado con el registro de jornada. Supresión según el procedimiento de conservación de F12|
 |Coordenada y foto opcional|Revisión puntual de sitio o incidente|Plazo mínimo por justificar antes de activar. Evitar imágenes clínicas|
 |Diagnóstico|Operación con ID opaco|Rotación por definir, sin mensajes, tokens ni coordenadas|
 

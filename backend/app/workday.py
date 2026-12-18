@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from .leave import REST_RUN, approved_days, holiday_days, longest_run
 from .security import audit, has
 
 H = 3600
@@ -292,7 +293,7 @@ def shifts(db, u, week, employment_ids=None):
     """Jornadas cerradas de la semana con horas extra y estado de autorización."""
     scope = visible(db, u)
     ids = employment_ids if scope is None else [i for i in (employment_ids or scope) if i in scope]
-    return db.execute("""WITH r AS (SELECT DISTINCT ON (shift_id) * FROM hora.shift_revision
+    rows = db.execute("""WITH r AS (SELECT DISTINCT ON (shift_id) * FROM hora.shift_revision
             WHERE work_date >= %(w)s AND work_date < %(w)s::date + 7
               AND (%(all)s OR employment_id = ANY(%(ids)s)) ORDER BY shift_id,revision DESC)
         SELECT r.*,p.name,
@@ -314,6 +315,11 @@ def shifts(db, u, week, employment_ids=None):
             r.night_seconds,r.actor_ref,r.recorded_at,p.name
         ORDER BY r.work_date DESC,r.started_at DESC""",
         {"w": week, "all": ids is None, "ids": ids or []}).fetchall()
+    days = holiday_days(db, week, week + timedelta(days=6))
+    for r in rows:
+        r["holiday"] = days.get(r["work_date"])
+        r["sunday"] = r["work_date"].isoweekday() == 7
+    return rows
 
 
 def auth_status(row):
@@ -375,6 +381,19 @@ def alerts(db, u, day):
     for s in open_shifts(db, u, list(people)):
         if s["elapsed"] > 12 * H:
             found.append((s["name"], f"Jornada abierta desde el {s['occurred_at'].astimezone(zone):%d/%m %H:%M}", "off"))
+    since = day - timedelta(days=2 * REST_RUN - 1)
+    worked = {}
+    for r in db.execute("""SELECT DISTINCT employment_id,work_date FROM hora.event WHERE kind='shift.started'
+            AND employment_id = ANY(%s) AND work_date BETWEEN %s AND %s""", (list(people), since, day)).fetchall():
+        worked.setdefault(r["employment_id"], set()).add(r["work_date"])
+    away = approved_days(db, list(worked), since, day)
+    for employment_id, dates in worked.items():
+        run = longest_run(dates)
+        if run[2] >= REST_RUN:
+            found.append((people[employment_id], f"{run[2]} días seguidos trabajados, del {run[0]:%d/%m} al "
+                                                 f"{run[1]:%d/%m}, sin día de descanso (art. 69)", "off"))
+        for d in sorted(dates & away.get(employment_id, set())):
+            found.append((people[employment_id], f"Trabajó el {d:%d/%m} con una ausencia aprobada", "off"))
     return found
 
 

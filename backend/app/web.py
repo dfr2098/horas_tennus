@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 import psycopg
 
-from . import catalog, workday
+from . import catalog, leave, workday
 from .directory import (PHONE_KINDS, Activate, Employee, Grant, Invitation, Login, add_grant, add_phone,
                         disable_account, employees, end_employment, hire_employee, invite_account, open_privacy,
                         phones, privacy_requests, remove_phone, resolve_request, revoke_grant)
@@ -50,7 +50,11 @@ NOTICES = {"alta": "Empleado registrado", "baja": "Baja registrada", "asignada":
            "deshabilitada": "Cuenta deshabilitada", "solicitud": "Solicitud registrada",
            "resuelta": "Solicitud resuelta", "autorizada": "Autorización registrada",
            "turno": "Turno programado", "turno_cancelado": "Turno cancelado", "telefono": "Teléfono registrado",
-           "telefono_quitado": "Teléfono quitado", **workday.DONE}
+           "telefono_quitado": "Teléfono quitado", "ausencia": "Solicitud enviada a Recursos humanos",
+           "ausencia_cancelada": "Solicitud cancelada", "decidida": "Decisión registrada",
+           "festivo": "Día de descanso registrado", "festivo_quitado": "Día de descanso quitado", **workday.DONE}
+MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+          "noviembre", "diciembre"]
 KINDS = {"acceso": "Acceso", "rectificacion": "Rectificación", "cancelacion": "Cancelación",
          "oposicion": "Oposición"}
 
@@ -85,7 +89,8 @@ templates.env.globals.update(ASSETS=ASSETS, ROLES=ROLES, SITE_KINDS=catalog.SITE
                              WEEKDAYS=catalog.WEEKDAYS, ZONES=catalog.ZONES, KINDS=KINDS,
                              DAY_TYPES=workday.DAY_TYPES, OVERTIME=workday.OVERTIME, PLANNING=workday.PLANNING,
                              AUTH_KINDS=workday.AUTH_KINDS, PHONE_KINDS=PHONE_KINDS, auth_status=workday.auth_status,
-                             timedelta=timedelta)
+                             LEAVE_KINDS=leave.LEAVE_KINDS, LEAVE_STATUS=leave.STATUS,
+                             HOLIDAY_KINDS=leave.HOLIDAY_KINDS, MONTHS=MONTHS, timedelta=timedelta)
 templates.env.filters.update(hours=hours, fecha=day_label, dur=duration, hm=clock, local=local_time)
 
 
@@ -272,7 +277,9 @@ def home(request: Request, ctx=Depends(web_user)):
             (SELECT count(*) FROM hora.site) sites, (SELECT count(*) FROM hora.project) projects,
             (SELECT count(*) FROM hora.schedule) schedules,
             (SELECT count(*) FROM hora.account WHERE disabled_at IS NULL AND password_hash IS NOT NULL) accounts,
-            (SELECT count(*) FROM hora.privacy_request WHERE resolved_at IS NULL) arco""",
+            (SELECT count(*) FROM hora.privacy_request WHERE resolved_at IS NULL) arco,
+            (SELECT count(*) FROM hora.leave_request r WHERE NOT EXISTS (SELECT FROM hora.leave_decision d
+                WHERE (d.company_id,d.request_id)=(r.company_id,r.id))) leave""",
             {"d": u["today"]}).fetchone()
     else:
         team = employees(db, u, limit=100, status="activos")
@@ -292,6 +299,10 @@ def mine_page(request, db, u, status=200, **extra):
         recent = workday.shifts(db, u, workday.week_start(u["today"]), [u["employment_id"]]) if me else []
         summary = workday.week_summary(db, u["employment_id"], u["today"]) if me else None
         plan = workday.planned(db, u["employment_id"], u["today"])
+        if me:
+            extra.update(balance=leave.balance(db, u["employment_id"], u["today"]),
+                         own_leave=leave.requests(db, u, [u["employment_id"]]),
+                         upcoming=leave.holidays(db, u["today"], u["today"] + timedelta(days=120))[:3])
     return page(request, "me.html", u, status, me=me, assigned=assigned, active=active, shift=shift,
                 recent=recent, summary=summary, plan=plan, op=workday.operation(), **extra)
 
@@ -407,6 +418,85 @@ def roster_cancel(request: Request, roster_id: UUID, form=Depends(posted), ctx=D
     return RedirectResponse(f"/rol?semana={form.get('semana') or ''}&ok=turno_cancelado", 303)
 
 
+# Vacaciones, permisos y días de descanso obligatorio
+
+
+def parse_month(value, today):
+    try:
+        return date.fromisoformat((value or "") + "-01")
+    except ValueError:
+        return today.replace(day=1)
+
+
+def absences_page(request, db, u, mes="", status=200, **extra):
+    month = parse_month(mes, u["today"])
+    end = (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    return page(request, "absences.html", u, status, month=month,
+                pending=leave.requests(db, u, status="pendiente"), rows=leave.requests(db, u, first=month, last=end),
+                overdue=leave.overdue(db, u, u["today"]) if has(u, "admin", "rh", "auditor") else None,
+                holidays=leave.holidays(db, date(month.year, 1, 1), date(month.year, 12, 31)),
+                manage=has(u, "admin", "rh"), **extra)
+
+
+@router.get("/ausencias")
+def absences(request: Request, mes: str = "", ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "auditor", "supervisor")
+    return absences_page(request, db, u, mes)
+
+
+@router.post("/ausencias/{request_id}/decidir")
+def absence_decide(request: Request, request_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "rh")
+    note = (form.get("nota") or "").strip()[:300] or None
+    _, error = attempt(db, lambda: leave.decide(db, u, request_id, form.get("decision"), note))
+    if error:
+        return absences_page(request, db, u, status=422, error=error)
+    return back("/ausencias", "decidida")
+
+
+@router.post("/festivos")
+def holiday_add(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh")
+    _, error = attempt(db, lambda: leave.add_holiday(db, u, date_field(form, "fecha"), form.get("tipo"),
+                                                     catalog.clean(form.get("nombre"), "Nombre", 120)))
+    if error:
+        return absences_page(request, db, u, (form.get("fecha") or "")[:7], 422, error=error)
+    return RedirectResponse(f"/ausencias?mes={(form.get('fecha') or '')[:7]}&ok=festivo", 303)
+
+
+@router.post("/festivos/{holiday_id}/quitar")
+def holiday_remove(request: Request, holiday_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh")
+    day, error = attempt(db, lambda: leave.remove_holiday(db, u, holiday_id))
+    if error:
+        return absences_page(request, db, u, status=422, error=error)
+    return RedirectResponse(f"/ausencias?mes={day:%Y-%m}&ok=festivo_quitado", 303)
+
+
+@router.post("/mi/ausencias")
+def leave_request(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    draft = {k: (form.get(k) or "").strip()[:300] for k in ("tipo", "desde", "hasta", "motivo")}
+    _, error = attempt(db, lambda: leave.request_leave(db, u, draft["tipo"], date_field(form, "desde"),
+                                                       date_field(form, "hasta"), draft["motivo"] or None))
+    if error:
+        return mine_page(request, db, u, 422, error=error, leave_error=True, draft=draft)
+    return RedirectResponse("/mi?ok=ausencia#ausencias", 303)
+
+
+@router.post("/mi/ausencias/{request_id}/cancelar")
+def leave_cancel(request: Request, request_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    _, error = attempt(db, lambda: leave.decide(db, u, request_id, "cancelada"))
+    if error:
+        return mine_page(request, db, u, 422, error=error)
+    return RedirectResponse("/mi?ok=ausencia_cancelada#ausencias", 303)
+
+
 # Empleados
 
 
@@ -446,7 +536,8 @@ def employee_detail(request, db, u, employee_id, status=200, **extra):
     if has(u, "admin", "rh"):
         options = dict(sites=catalog.sites(db), projects=catalog.projects(db), schedules=catalog.schedules(db))
     return page(request, "employee.html", u, status, e=rows[0], phones=phones(db, u, employee_id),
-                assigned=catalog.assignments(db, u, employee_id), **options, **extra)
+                assigned=catalog.assignments(db, u, employee_id), balance=leave.balance(db, employee_id, u["today"]),
+                leave_rows=leave.requests(db, u, [employee_id]), **options, **extra)
 
 
 @router.get("/empleados/plantilla.csv")
