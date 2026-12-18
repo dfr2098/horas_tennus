@@ -4,7 +4,7 @@ DO $$
 BEGIN
     IF (SELECT count(*) FROM hora.event) <> 2 OR
        (SELECT count(*) FROM hora.event WHERE original_id IS NOT NULL) <> 1 OR
-       (SELECT version_num FROM public.alembic_version) IS DISTINCT FROM '0007'
+       (SELECT version_num FROM public.alembic_version) IS DISTINCT FROM '0008'
     THEN RAISE EXCEPTION 'Datos o versión incorrectos'; END IF;
     BEGIN
         UPDATE hora.event SET folio='cambio';

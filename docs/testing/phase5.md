@@ -22,7 +22,7 @@ Nadie se autoriza horas extra ni se programa turnos a sí mismo. Las autorizacio
 
 ## Marcaje web
 
-La hora la pone la base de datos al recibir la marca. Cada formulario lleva un identificador de operación. Repetir el envío devuelve la marca original sin duplicarla. Un bloqueo por persona serializa marcas simultáneas. Estados: sin jornada, trabajando y en pausa. No se pide ubicación y la marca se guarda como `sin_ubicacion`, con canal `web` y folio `W-` seguido del identificador. La salida cierra la jornada y crea la revisión con sus marcas, segmentos de trabajo y pausa, y las filas de horas extra.
+La hora la pone la base de datos al recibir la marca. Cada formulario lleva un identificador de operación. Repetir el envío devuelve la marca original sin duplicarla. Un bloqueo por persona serializa marcas simultáneas. Estados: sin jornada, trabajando y en pausa. Desde la revisión 0008 la ubicación es opcional y no impide marcar; sin coordenada el resultado sigue siendo `sin_ubicacion`. Canal `web` y folio `W-` seguido del identificador. La salida cierra la jornada y crea la revisión con sus marcas, segmentos de trabajo y pausa, y las filas de horas extra.
 
 ## Pruebas
 

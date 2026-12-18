@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 import psycopg
 
-from . import catalog, leave, workday
+from . import catalog, leave, territory, workday
 from .directory import (PHONE_KINDS, Activate, Employee, Grant, Invitation, Login, add_grant, add_phone,
                         disable_account, employees, end_employment, hire_employee, invite_account, open_privacy,
                         phones, privacy_requests, remove_phone, resolve_request, revoke_grant)
@@ -52,7 +52,8 @@ NOTICES = {"alta": "Empleado registrado", "baja": "Baja registrada", "asignada":
            "turno": "Turno programado", "turno_cancelado": "Turno cancelado", "telefono": "Teléfono registrado",
            "telefono_quitado": "Teléfono quitado", "ausencia": "Solicitud enviada a Recursos humanos",
            "ausencia_cancelada": "Solicitud cancelada", "decidida": "Decisión registrada",
-           "festivo": "Día de descanso registrado", "festivo_quitado": "Día de descanso quitado", **workday.DONE}
+           "festivo": "Día de descanso registrado", "festivo_quitado": "Día de descanso quitado",
+           "geocerca": "Geocerca publicada", **workday.DONE}
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
           "noviembre", "diciembre"]
 KINDS = {"acceso": "Acceso", "rectificacion": "Rectificación", "cancelacion": "Cancelación",
@@ -90,7 +91,8 @@ templates.env.globals.update(ASSETS=ASSETS, ROLES=ROLES, SITE_KINDS=catalog.SITE
                              DAY_TYPES=workday.DAY_TYPES, OVERTIME=workday.OVERTIME, PLANNING=workday.PLANNING,
                              AUTH_KINDS=workday.AUTH_KINDS, PHONE_KINDS=PHONE_KINDS, auth_status=workday.auth_status,
                              LEAVE_KINDS=leave.LEAVE_KINDS, LEAVE_STATUS=leave.STATUS,
-                             HOLIDAY_KINDS=leave.HOLIDAY_KINDS, MONTHS=MONTHS, timedelta=timedelta)
+                             HOLIDAY_KINDS=leave.HOLIDAY_KINDS, VALIDATIONS=territory.VALIDATIONS,
+                             MONTHS=MONTHS, timedelta=timedelta)
 templates.env.filters.update(hours=hours, fecha=day_label, dur=duration, hm=clock, local=local_time)
 
 
@@ -172,6 +174,16 @@ def date_field(form, name, required=True):
         return date.fromisoformat(value)
     except ValueError:
         raise HTTPException(422, "Fecha no válida, usa AAAA-MM-DD") from None
+
+
+def float_field(form, name):
+    value = (form.get(name) or "").strip()
+    if not value:
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        raise HTTPException(422, f"{name}: número no válido") from None
 
 
 # Acceso
@@ -283,7 +295,10 @@ def home(request: Request, ctx=Depends(web_user)):
             {"d": u["today"]}).fetchone()
     else:
         team = employees(db, u, limit=100, status="activos")
-    return page(request, "home.html", u, stats=stats, team=team, alerts=workday.alerts(db, u, u["today"]))
+    week = workday.week_start(u["today"])
+    spatial = territory.review_marks(db, u, week)[:20]
+    return page(request, "home.html", u, stats=stats, team=team, alerts=workday.alerts(db, u, u["today"]),
+                spatial=spatial)
 
 
 def mine_page(request, db, u, status=200, **extra):
@@ -319,7 +334,8 @@ def mark(request: Request, form=Depends(posted), ctx=Depends(web_user)):
     if not u["employment_id"]:
         raise HTTPException(403, "Tu cuenta no está vinculada a una relación laboral")
     _, error = attempt(db, lambda: workday.record_mark(
-        db, u, u["employment_id"], action, workday.as_uuid(form.get("op")), uuid_field(form, "asignacion")))
+        db, u, u["employment_id"], action, workday.as_uuid(form.get("op")), uuid_field(form, "asignacion"),
+        lon=float_field(form, "lon"), lat=float_field(form, "lat"), accuracy_m=float_field(form, "precision")))
     if error:
         return mine_page(request, db, u, 409, error=error)
     return back("/mi", action)
@@ -759,6 +775,41 @@ def site_create(request: Request, form=Depends(posted), ctx=Depends(web_user)):
     _, error = attempt(db, lambda: catalog.create_site(db, u, form.get("nombre"), form.get("tipo"),
                                                         form.get("zona"), uuid_field(form, "cliente")))
     return organization_page(request, db, u, 422, error=error) if error else back("/organizacion", "centro")
+
+
+def fence_page(request, db, u, site_id, status=200, **extra):
+    site = territory.require_site(db, site_id)
+    manage = territory.can_manage_site(db, u, site_id)
+    if not manage and not has(u, "auditor"):
+        raise HTTPException(403, "No puedes ver la geocerca de este centro")
+    return page(request, "fence.html", u, status, site=site, fence=territory.current_fence(db, site_id),
+                manage=manage, **extra)
+
+
+@router.get("/geocercas")
+def fences_index(request: Request, ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "auditor", "supervisor")
+    rows = [s for s in catalog.sites(db) if territory.can_manage_site(db, u, s["id"]) or has(u, "auditor")]
+    return page(request, "fences.html", u, sites=rows)
+
+
+@router.get("/centros/{site_id}/zona")
+def fence_view(request: Request, site_id: UUID, ctx=Depends(web_user)):
+    need(ctx[1], "admin", "rh", "auditor", "supervisor")
+    return fence_page(request, *ctx, site_id)
+
+
+@router.post("/centros/{site_id}/zona")
+def fence_publish(request: Request, site_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "supervisor")
+    _, error = attempt(db, lambda: territory.publish_fence(
+        db, u, site_id, form.get("area"), form.get("exclusion"), form.get("tolerancia"),
+        form.get("resolucion")))
+    if error:
+        return fence_page(request, db, u, site_id, 422, error=error)
+    return back(f"/centros/{site_id}/zona", "geocerca")
 
 
 @router.post("/proyectos")

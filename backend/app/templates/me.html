@@ -1,11 +1,13 @@
 {% extends "layout.html" %}
 {% block title %}Mi registro{% endblock %}
 {% block content %}
+<script src="{{ ASSETS['mark.js'] }}" defer></script>
 <h1>Mi registro</h1>
 {% if me %}
 <section class="panel mark">
   <h2>Marcar</h2>
   <p class="muted">Hoy {{ u.today | fecha }} · Programado: {% if plan %}{{ plan | join(", ") }}{% else %}sin turno programado{% endif %}</p>
+  <p class="muted" id="ubicacion-estado">La ubicación es opcional: si el navegador la comparte se guarda; si no, la marca sigue.</p>
   {% if shift %}
   <p class="state">Jornada abierta desde <b>{{ shift.occurred_at | local(shift.timezone) }}</b>
     {% if shift.work_date != u.today %}del {{ shift.work_date | fecha }}{% endif %}
@@ -43,7 +45,7 @@
     {% endif %}
   </form>
   {% endif %}
-  <p class="muted">La hora la pone el servidor al recibir la marca. No se registra tu ubicación.</p>
+  <p class="muted">La hora la pone el servidor al recibir la marca. El GPS no acredita identidad ni impide marcar.</p>
 </section>
 
 {% if summary %}

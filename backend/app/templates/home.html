@@ -15,6 +15,16 @@
   <a class="stat" href="/privacidad"><b>{{ stats.arco }}</b>Solicitudes ARCO abiertas</a>
   <a class="stat" href="/ausencias"><b>{{ stats.leave }}</b>Vacaciones y permisos por decidir</a>
 </div>
+{% if spatial %}
+<section class="panel">
+  <h2>Marcas con ubicación a revisar</h2>
+  <ul class="alerts">{% for m in spatial %}
+    <li><span class="tag off">{{ VALIDATIONS.get(m.validation, m.validation) }}</span>
+      {{ m.name }} · {{ m.occurred_at | local(m.timezone) }} · {{ m.folio }}{% if m.site %} · {{ m.site }}{% endif %}</li>
+  {% endfor %}</ul>
+  <p class="muted">La marca ya quedó registrada. Varias zonas, exclusión, exterior o baja precisión solo abren revisión.</p>
+</section>
+{% endif %}
 <section class="panel">
   <h2>Siguientes pasos</h2>
   <ol>
@@ -33,6 +43,15 @@
   {% else %}<p class="muted">Sin avisos en tu equipo esta semana.</p>{% endif %}
   <p class="muted"><a href="/horas-extra">Autorizar horas extra</a> · <a href="/rol">Rol de turnos</a> · <a href="/jornadas">Jornadas</a> · <a href="/ausencias">Vacaciones y permisos</a></p>
 </section>
+{% if spatial %}
+<section class="panel">
+  <h2>Marcas con ubicación a revisar</h2>
+  <ul class="alerts">{% for m in spatial %}
+    <li><span class="tag off">{{ VALIDATIONS.get(m.validation, m.validation) }}</span>
+      {{ m.name }} · {{ m.occurred_at | local(m.timezone) }} · {{ m.folio }}{% if m.site %} · {{ m.site }}{% endif %}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
 <section class="panel">
   <h2>Mi equipo asignado hoy</h2>
   {% if team %}

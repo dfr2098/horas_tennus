@@ -147,8 +147,10 @@ def active_assignments(db, employment_id, day):
                       (employment_id, day)).fetchall()
 
 
-def record_mark(db, u, employment_id, action, operation_id, assignment_id=None, at=None):
-    """Registra una marca con hora del servidor. Repetir la operación devuelve la marca original."""
+def record_mark(db, u, employment_id, action, operation_id, assignment_id=None, at=None,
+                lon=None, lat=None, accuracy_m=None):
+    """Registra una marca con hora del servidor. La ubicación es opcional y nunca bloquea el registro."""
+    from . import territory
     if action not in ACTIONS:
         raise HTTPException(422, "Marca no válida")
     if employment_id != u["employment_id"] and at is None:
@@ -189,13 +191,16 @@ def record_mark(db, u, employment_id, action, operation_id, assignment_id=None, 
             raise HTTPException(409, "No tienes una pausa abierta")
         zone, work_date, site = shift["timezone"], shift["work_date"], shift["site_id"]
         details = {"shift": str(shift["id"]), "assignment": shift["details"].get("assignment")}
+    spatial = territory.evaluate_location(db, lon, lat, accuracy_m, site, now)
+    details["spatial"] = spatial["spatial"]
     policy = policy_at(policies(db), work_date)[1]
     row = db.execute("""WITH n AS (SELECT hora.uuid_v7() id)
         INSERT INTO hora.event(company_id,id,employment_id,operation_id,kind,folio,actor_ref,channel,policy_id,
-            site_id,validation,occurred_at,received_at,work_date,timezone,details)
-        SELECT %s,n.id,%s,%s,%s,'W-'||upper(replace(n.id::text,'-','')),%s,'web',%s,%s,
-            'sin_ubicacion',%s,%s,%s,%s,%s FROM n RETURNING id,folio,occurred_at""",
-        (co, employment_id, operation_id, kind, str(u["id"]), policy, site, now, now, work_date, zone,
+            site_id,fence_id,location,h3,validation,occurred_at,received_at,work_date,timezone,details)
+        SELECT %s,n.id,%s,%s,%s,'W-'||upper(replace(n.id::text,'-','')),%s,'web',%s,%s,%s,%s,%s,%s,
+            %s,%s,%s,%s,%s FROM n RETURNING id,folio,occurred_at,validation""",
+        (co, employment_id, operation_id, kind, str(u["id"]), policy, spatial["site_id"], spatial["fence_id"],
+         spatial["location"], spatial["h3"], spatial["validation"], now, now, work_date, zone,
          Jsonb(details))).fetchone()
     if action == "salida":
         close_shift(db, co, employment_id, shift["id"], str(u["id"]))

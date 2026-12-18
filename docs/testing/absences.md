@@ -1,6 +1,6 @@
 # Vacaciones, permisos y días de descanso · 0007
 
-Alcance autorizado el 17/12/2026, después de la Fase 5 y antes de la Fase 6. Solicitud web de vacaciones y permisos por la persona titular, decisión solo de Recursos humanos, saldo de vacaciones por antigüedad, días de descanso obligatorio del art. 74 y avisos de descanso semanal para supervisión. Sin importes ni nómina. Reglas y decisiones en [labor_rules.md](../regulations/labor_rules.md#revisión-0007--vacaciones-permisos-y-días-de-descanso), filas L04 a L07 de la [matriz](../regulations/compliance_matrix.md#revisión-0007--vacaciones-permisos-y-días-de-descanso).
+Alcance autorizado el 17/12/2026 y aprobado el 18/12/2026, después de la Fase 5 y antes de la Fase 6. Solicitud web de vacaciones y permisos por la persona titular, decisión solo de Recursos humanos, saldo de vacaciones por antigüedad, días de descanso obligatorio del art. 74 y avisos de descanso semanal para supervisión. Sin importes ni nómina. Reglas y decisiones en [labor_rules.md](../regulations/labor_rules.md#revisión-0007--vacaciones-permisos-y-días-de-descanso), filas L04 a L07 de la [matriz](../regulations/compliance_matrix.md#revisión-0007--vacaciones-permisos-y-días-de-descanso).
 
 ## Puesta en marcha
 

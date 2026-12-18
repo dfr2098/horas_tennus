@@ -85,7 +85,7 @@ Contraste del 17/12/2026. La LFT consolidada descargada de Cámara de Diputados 
 |MX03|Obligación de fecha, inicio, fin, horas ordinarias y extra. Cada salida crea una revisión de jornada con fecha laboral, zona IANA, inicio, fin, pausas, tiempo nocturno, tipo de jornada, ordinario y extra por tipo, vinculada a sus marcas y a la política vigente. Incidencias pendientes de F9. Vacaciones, permisos y días de descanso desde la revisión 0007|
 |MX05|Obligación de acceso individual. Mi registro muestra a cada persona sus jornadas y su resumen semanal. Las vistas de jornadas y horas extra se limitan por rol y ámbito, y devuelven 404 entre empresas. Exportación individual pendiente de F11|
 |MX07|Obligación de hora exacta automática. La marca web usa la hora del servidor de base de datos y rechaza marcas anteriores a la última registrada. El desfase de reloj del dispositivo no se mide todavía en web. Alerta de reloj desviado pendiente de F13|
-|MX20|Obligación de registrar jornadas presenciales y de teletrabajo. La marca no pide ubicación y se guarda como sin ubicación. La zona horaria sale del centro o, sin centro, de la empresa. Semana mixta conciliada por persona con independencia de la modalidad. Conciliación entre dos centros con traslado pendiente de F6|
+|MX20|Obligación de registrar jornadas presenciales y de teletrabajo. Hasta 0005 la marca no pedía ubicación. Desde 0008 la ubicación es opcional y no se exige en teletrabajo. La zona horaria sale del centro o, sin centro, de la empresa. Semana mixta conciliada por persona. Conciliación explícita de traslado entre centros sigue pendiente|
 |L02|Obligación de límites graduales. Tabla anual como política por empresa con vigencia. Cálculo de diurna, nocturna y mixta, máximos diarios, tope semanal ordinario, dobles hasta 4 h diarias en 4 días y tope anual del art. 66, triples hasta 4 h semanales, exceso sobre 12 h y siniestro sin recargo. Decisión técnica: semana de lunes a domingo, prorrateo por días en semana de transición, asignación cronológica y autorización previa del supervisor. Opción comercial descartada por la empresa: reporte de nómina. Descansos, vacaciones y festivos quedan para después de F5. Conciliación con prenómina y regímenes especiales pendiente de revisión jurídica|
 
 ## Revisión 0006 · teléfonos de empleados
@@ -102,7 +102,7 @@ Autorizada el 17/12/2026 para preparar el vínculo de WhatsApp. El [registro](..
 
 ## Revisión 0007 · vacaciones, permisos y días de descanso
 
-Autorizada el 17/12/2026 como siguiente paso tras la Fase 5, antes de la Fase 6. Contraste del mismo día: la LFT descargada de Cámara de Diputados conserva la huella SHA-256 del [archivo](official/README.md), última reforma 14/05/2026, con los arts. 69–81, 132 XXVII Bis y 170 citados. Las disposiciones STPS (Segunda VIII y Cuarta I) cuentan el periodo vacacional, las inasistencias justificadas y las incapacidades como incidencias, y piden registrar los periodos de descanso cuando apliquen. Reglas y decisiones en [labor_rules.md](labor_rules.md#revisión-0007--vacaciones-permisos-y-días-de-descanso). El [registro de pruebas](../testing/absences.md), tests/test_leave.py y tests/leave_flow.py usan datos sintéticos. Ninguna fila acredita cumplimiento sin revisión jurídica.
+Autorizada el 17/12/2026 y aprobada el 18/12/2026. Contraste del 17/12/2026: la LFT descargada de Cámara de Diputados conserva la huella SHA-256 del [archivo](official/README.md), última reforma 14/05/2026, con los arts. 69–81, 132 XXVII Bis y 170 citados. Las disposiciones STPS (Segunda VIII y Cuarta I) cuentan el periodo vacacional, las inasistencias justificadas y las incapacidades como incidencias, y piden registrar los periodos de descanso cuando apliquen. Reglas y decisiones en [labor_rules.md](labor_rules.md#revisión-0007--vacaciones-permisos-y-días-de-descanso). El [registro de pruebas](../testing/absences.md), tests/test_leave.py y tests/leave_flow.py usan datos sintéticos. Ninguna fila acredita cumplimiento sin revisión jurídica.
 
 |ID|Control disponible y evidencia pendiente|
 |---|---|
@@ -112,3 +112,14 @@ Autorizada el 17/12/2026 como siguiente paso tras la Fase 5, antes de la Fase 6.
 |L06|Obligación de los arts. 76 y 81. Saldo calculado con la fecha de ingreso, periodos del más antiguo al más reciente y fecha límite de seis meses por periodo, con lista de periodos vencidos para RH. La solicitud no puede exceder los días disponibles a la fecha de inicio. Decisión técnica: la persona distribuye los días a su criterio, sin forzar 12 continuos (art. 78). La prima vacacional y la proporción por terminación (arts. 79 y 80) quedan fuera por no haber nómina. Constancia anual pendiente de F11. Antigüedad anterior al ingreso registrado no se captura, por decisión de la empresa|
 |L07|Obligación de otorgar los permisos legales. Por decisión de la empresa no hay catálogo: la persona escribe el motivo, que se guarda cifrado y solo ven ella y RH. El sistema no calcula la duración legal de paternidad, maternidad o adopción; RH la valida al aprobar|
 |P01, P03|Decisión técnica: el motivo del permiso puede revelar datos de salud. Se cifra, se oculta a supervisión y auditoría, se audita su lectura y la pantalla pide no escribir diagnósticos. No se suben documentos médicos|
+
+## Revisión 0008 · geografía
+
+Autorizada y aprobada el 18/12/2026 tras aprobar 0007. Geocercas versionadas, ubicación opcional al marcar y conservación de la marca ante resultado dudoso o ausente. Reglas en [geofencing.md](../architecture/geofencing.md) y evidencia en [phase6.md](../testing/phase6.md). Ninguna fila acredita cumplimiento sin revisión jurídica.
+
+|ID|Control disponible y evidencia pendiente|
+|---|---|
+|MX20|Obligación de esquemas híbridos sin exigir GPS remoto. La marca web pide ubicación opcional; teletrabajo y denegación del permiso del navegador dejan `sin_ubicacion`. Conciliación de traslado como segmento propio pendiente|
+|F06|Opción comercial. PostGIS clasifica exclusión, interior, tolerancia, exterior y ambiguo; Leaflet local sin teselas; admin, RH y supervisión publican. Permanencia, alertas comerciales y reporte de registros externos pendientes|
+|P01, P02|Decisión técnica: coordenada y precisión van al evento para revisión, no a mapas de terceros. El aviso de privacidad de la empresa debe mencionar la ubicación opcional antes de usarla; el sistema no verifica el texto del aviso|
+|S02|Geocercas acotadas por ámbito de supervisión; RLS por empresa en `hora.fence`|

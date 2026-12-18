@@ -681,3 +681,23 @@ GRANT SELECT,INSERT,UPDATE(removed_at,removed_by) ON hora.holiday TO attendance_
 UPDATE public.alembic_version SET version_num='0007' WHERE version_num='0006';
 \endif
 COMMIT;
+
+BEGIN;
+SELECT pg_advisory_xact_lock(812041);
+SELECT EXISTS (SELECT FROM public.alembic_version WHERE version_num='0007') AS actualizar \gset
+\if :actualizar
+-- BEGIN 0008
+-- Geocercas versionadas por centro: área, exclusión opcional, tolerancia y autor de publicación.
+-- La marca conserva coordenadas opcionales; PostGIS clasifica sin impedir el registro.
+ALTER TABLE hora.fence
+    ADD COLUMN exclusion geometry(MultiPolygon,4326),
+    ADD COLUMN actor_ref text,
+    ADD COLUMN recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    ADD CHECK (exclusion IS NULL OR (ST_IsValid(exclusion) AND NOT ST_IsEmpty(exclusion)));
+UPDATE hora.fence SET actor_ref='migracion-0008' WHERE actor_ref IS NULL;
+ALTER TABLE hora.fence ALTER COLUMN actor_ref SET NOT NULL;
+GRANT SELECT,INSERT,UPDATE(valid) ON hora.fence TO attendance_app;
+-- END 0008
+UPDATE public.alembic_version SET version_num='0008' WHERE version_num='0007';
+\endif
+COMMIT;

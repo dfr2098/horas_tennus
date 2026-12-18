@@ -10,7 +10,7 @@ Cada entidad privada lleva empresa y clave interna opaca. Referencias compuestas
 |Relación 1:N solicitud de ausencia 1:N decisión|Desde 0007. Vacaciones o permiso, periodo, días laborables contados al solicitar y motivo cifrado. Decisiones de solo inserción: aprobada, rechazada, cancelada y revocada después de aprobada|
 |Empresa 1:N día de descanso agregado|Desde 0007. Jornada electoral o día adicional, con baja y responsable. Los días del art. 74 I a VIII se calculan|
 |Usuario N:M rol por ámbito|Empresa, centro o proyecto, permisos y vigencia|
-|Cliente 1:N sitio 1:N versión geográfica|Zona IANA, polígono, exclusión, tolerancia, resolución y celdas H3|
+|Cliente 1:N sitio 1:N versión geográfica|Desde 0008. Zona IANA, polígono, exclusión opcional, tolerancia, resolución H3 opcional, autor y vigencia sin solape. PostGIS clasifica; H3 queda para acelerar candidatos|
 |Proyecto N:M relación vía asignación|Cliente, sitio, cuadrilla, supervisor, intervalo, horario y modalidad|
 |Política 1:N versión|Fuente, vigencia, parámetros, aprobador. Evitar solapes de igual prioridad|
 |Recepción 1:N mensajes, operación 1:N mensajes|ID externo, ámbito del canal, huella, tiempos, estado técnico, intentos, vencimiento de reserva|

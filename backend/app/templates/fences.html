@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Geocercas{% endblock %}
+{% block content %}
+<h1>Geocercas</h1>
+<p class="muted">Administración, Recursos humanos y supervisión publican el área de cada centro. PostGIS clasifica; el GPS no acredita identidad.</p>
+<div class="wrap"><table class="table cards">
+  <thead><tr><th>Centro</th><th>Tipo</th><th>Zona</th><th>Estado</th></tr></thead>
+  <tbody>{% for s in sites %}
+    <tr>
+      <td data-label="Centro"><a href="/centros/{{ s.id }}/zona">{{ s.name }}</a></td>
+      <td data-label="Tipo">{{ SITE_KINDS.get(s.kind, s.kind) }}</td>
+      <td data-label="Zona">{{ s.timezone }}</td>
+      <td data-label="Estado">{% if s.fence_id %}Publicada{% else %}Sin geocerca{% endif %}</td>
+    </tr>
+  {% else %}<tr><td class="muted" colspan="4">No hay centros en tu ámbito.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
