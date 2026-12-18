@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block title %}Geocerca · {{ site.name }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ ASSETS['leaflet.css'] }}">
+<script src="{{ ASSETS['leaflet.js'] }}" defer></script>
+<script src="{{ ASSETS['fence.js'] }}" defer></script>
+<h1>Geocerca · {{ site.name }}</h1>
+<p class="muted">{{ SITE_KINDS.get(site.kind, site.kind) }} · {{ site.timezone }}. PostGIS clasifica la marca; el GPS no acredita identidad ni permanencia.</p>
+
+{% if fence %}
+<section class="panel">
+  <h2>Versión vigente</h2>
+  <p>Publicada {{ fence.published_at | local(site.timezone, "%d/%m/%Y %H:%M") }} · tolerancia {{ fence.tolerance_m }} m
+    {% if fence.h3_resolution is not none %}· H3 {{ fence.h3_resolution }}{% endif %}</p>
+</section>
+{% else %}
+<p class="muted">Este centro aún no tiene geocerca publicada.</p>
+{% endif %}
+
+<section class="panel">
+  <h2>{% if manage %}Publicar versión{% else %}Consulta{% endif %}</h2>
+  <div id="mapa" class="mapa" role="application" aria-label="Mapa de la geocerca"
+       data-area='{{ fence.area | tojson if fence and fence.area else "null" }}'
+       data-exclusion='{{ fence.exclusion | tojson if fence and fence.exclusion else "null" }}'
+       data-editable="{{ '1' if manage else '0' }}"></div>
+  <p class="muted">Sin teselas externas: el mapa no envía coordenadas a terceros. Clic para agregar vértices del área; con Exclusión activa, los clics definen el hueco. Doble clic cierra el polígono.</p>
+  {% if manage %}
+  <form method="post" action="/centros/{{ site.id }}/zona" class="stack" id="form-zona">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <input type="hidden" name="area" id="area" value="">
+    <input type="hidden" name="exclusion" id="exclusion" value="">
+    <div class="fields">
+      <label>Tolerancia (m) <input type="number" name="tolerancia" min="0" max="5000" step="1"
+        value="{{ fence.tolerance_m if fence else 25 }}"></label>
+      <label>Resolución H3 (opcional)
+        <input type="number" name="resolucion" min="0" max="15" step="1"
+          value="{{ fence.h3_resolution if fence and fence.h3_resolution is not none else '' }}"
+          placeholder="Vacío = sin índice H3">
+      </label>
+    </div>
+    <div class="actions">
+      <button type="button" class="secondary" id="modo-area" aria-pressed="true">Dibujar área</button>
+      <button type="button" class="secondary" id="modo-exclusion" aria-pressed="false">Dibujar exclusión</button>
+      <button type="button" class="secondary" id="borrar-dibujo">Borrar dibujo</button>
+      <button type="submit">Publicar geocerca</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+<p><a href="/geocercas">Volver a geocercas</a></p>
+{% endblock %}

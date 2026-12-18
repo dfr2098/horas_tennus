@@ -27,6 +27,8 @@ main { padding: 1.5rem; max-width: 1200px; width: 100%; min-width: 0; }
 fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; }
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; margin-bottom: 1rem; }
+.mapa { height: 360px; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #e8eef1; margin-bottom: .75rem; }
+.mapa .leaflet-container { font: inherit; }
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .stats { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 1rem; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem; text-decoration: none; color: inherit; }

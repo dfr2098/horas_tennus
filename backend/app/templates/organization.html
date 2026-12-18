@@ -36,11 +36,12 @@
     </details>
     {% endif %}
     <div class="wrap"><table class="table cards">
-      <thead><tr><th>Centro</th><th>Tipo</th><th>Zona</th><th>Cliente</th></tr></thead>
+      <thead><tr><th>Centro</th><th>Tipo</th><th>Zona</th><th>Cliente</th><th>Geocerca</th></tr></thead>
       <tbody>{% for s in sites %}
         <tr><td data-label="Centro">{{ s.name }}</td><td data-label="Tipo">{{ SITE_KINDS.get(s.kind, s.kind) }}</td>
-            <td data-label="Zona">{{ s.timezone }}</td><td data-label="Cliente">{{ s.clients or "Propio" }}</td></tr>
-      {% else %}<tr><td class="muted" colspan="4">Sin centros</td></tr>{% endfor %}</tbody>
+            <td data-label="Zona">{{ s.timezone }}</td><td data-label="Cliente">{{ s.clients or "Propio" }}</td>
+            <td data-label="Geocerca"><a href="/centros/{{ s.id }}/zona">{% if s.fence_id %}Ver o publicar{% else %}Publicar{% endif %}</a></td></tr>
+      {% else %}<tr><td class="muted" colspan="5">Sin centros</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
 </div>
@@ -71,5 +72,5 @@
     {% else %}<tr><td class="muted" colspan="3">Sin proyectos</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
-<p class="muted">Las geocercas de cada centro se configuran en la fase de geografía.</p>
+<p class="muted">Administración, Recursos humanos y supervisión publican geocercas. La marca se conserva aunque la ubicación falte, sea dudosa o quede fuera.</p>
 {% endblock %}

@@ -1,6 +1,6 @@
 # Fase 5 · Jornadas y horas extra · 0005
 
-Alcance local autorizado el 17/12/2026. Marcaje web con hora del servidor, cálculo de jornada diurna, nocturna y mixta, ordinario, horas dobles, triples, exceso legal y siniestro, autorización previa de horas extra por supervisión, avisos de límites solo para supervisión, rol de turnos y planificación libre. Sin reporte de nómina por decisión de la empresa. Vacaciones, descanso semanal, festivos y permisos quedan para después de esta fase. Reglas y decisiones en [labor_rules.md](../regulations/labor_rules.md#fase-5--cálculo-implementado).
+Alcance local autorizado el 17/12/2026. Marcaje web con hora del servidor, cálculo de jornada diurna, nocturna y mixta, ordinario, horas dobles, triples, exceso legal y siniestro, autorización previa de horas extra por supervisión, avisos de límites solo para supervisión, rol de turnos y planificación libre. Sin reporte de nómina por decisión de la empresa. Vacaciones, descanso semanal, festivos y permisos se agregaron después en la [revisión 0007](absences.md). Reglas y decisiones en [labor_rules.md](../regulations/labor_rules.md#fase-5--cálculo-implementado).
 
 ## Puesta en marcha
 
@@ -22,7 +22,7 @@ Nadie se autoriza horas extra ni se programa turnos a sí mismo. Las autorizacio
 
 ## Marcaje web
 
-La hora la pone la base de datos al recibir la marca. Cada formulario lleva un identificador de operación. Repetir el envío devuelve la marca original sin duplicarla. Un bloqueo por persona serializa marcas simultáneas. Estados: sin jornada, trabajando y en pausa. No se pide ubicación y la marca se guarda como `sin_ubicacion`, con canal `web` y folio `W-` seguido del identificador. La salida cierra la jornada y crea la revisión con sus marcas, segmentos de trabajo y pausa, y las filas de horas extra.
+La hora la pone la base de datos al recibir la marca. Cada formulario lleva un identificador de operación. Repetir el envío devuelve la marca original sin duplicarla. Un bloqueo por persona serializa marcas simultáneas. Estados: sin jornada, trabajando y en pausa. Desde la revisión 0008 la ubicación es opcional y no impide marcar; sin coordenada el resultado sigue siendo `sin_ubicacion`. Canal `web` y folio `W-` seguido del identificador. La salida cierra la jornada y crea la revisión con sus marcas, segmentos de trabajo y pausa, y las filas de horas extra.
 
 ## Pruebas
 

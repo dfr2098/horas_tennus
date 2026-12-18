@@ -1,11 +1,13 @@
 {% extends "layout.html" %}
 {% block title %}Mi registro{% endblock %}
 {% block content %}
+<script src="{{ ASSETS['mark.js'] }}" defer></script>
 <h1>Mi registro</h1>
 {% if me %}
 <section class="panel mark">
   <h2>Marcar</h2>
   <p class="muted">Hoy {{ u.today | fecha }} · Programado: {% if plan %}{{ plan | join(", ") }}{% else %}sin turno programado{% endif %}</p>
+  <p class="muted" id="ubicacion-estado">La ubicación es opcional: si el navegador la comparte se guarda; si no, la marca sigue.</p>
   {% if shift %}
   <p class="state">Jornada abierta desde <b>{{ shift.occurred_at | local(shift.timezone) }}</b>
     {% if shift.work_date != u.today %}del {{ shift.work_date | fecha }}{% endif %}
@@ -43,7 +45,7 @@
     {% endif %}
   </form>
   {% endif %}
-  <p class="muted">La hora la pone el servidor al recibir la marca. No se registra tu ubicación.</p>
+  <p class="muted">La hora la pone el servidor al recibir la marca. El GPS no acredita identidad ni impide marcar.</p>
 </section>
 
 {% if summary %}
@@ -58,6 +60,30 @@
   {% with rows=recent %}{% include "_shift_rows.html" %}{% endwith %}
 </section>
 {% endif %}
+
+<section class="panel" id="ausencias">
+  <h2>Vacaciones y permisos</h2>
+  {% include "_balance.html" %}
+  <details {% if leave_error %}open{% endif %}>
+    <summary>Solicitar vacaciones o permiso</summary>
+    <form method="post" action="/mi/ausencias" class="stack">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      <div class="fields">
+        <label>Tipo
+          <select name="tipo">{% for k, v in LEAVE_KINDS.items() %}<option value="{{ k }}" {% if draft and draft.tipo == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+        </label>
+        <label>Desde <input type="date" name="desde" required value="{{ draft.desde if draft else '' }}"></label>
+        <label>Hasta <input type="date" name="hasta" required value="{{ draft.hasta if draft else '' }}"></label>
+        <label>Motivo (obligatorio en permisos) <input name="motivo" maxlength="300" value="{{ draft.motivo if draft else '' }}"></label>
+      </div>
+      <p class="muted">Recursos humanos aprueba o rechaza. El motivo solo lo ven tú y Recursos humanos; no escribas diagnósticos ni datos médicos. Se cuentan los días laborables sin días de descanso obligatorio.</p>
+      <div class="actions"><button type="submit">Solicitar</button></div>
+    </form>
+  </details>
+  <h3>Mis solicitudes</h3>
+  {% with leave_rows=own_leave, actions=true %}{% include "_leave_rows.html" %}{% endwith %}
+  {% if upcoming %}<p class="muted">Próximos días de descanso obligatorio: {% for h in upcoming %}{{ h.day | fecha }} {{ h.name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</section>
 
 <section class="panel">
   <h2>{{ me.name }}</h2>
