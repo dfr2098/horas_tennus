@@ -154,7 +154,7 @@ def add_version(db, u, schedule_id, days):
 
 def assignments(db, u, employment_id):
     return db.execute("""SELECT a.id,a.modality,lower(a.valid) valid_from,upper(a.valid)-1 valid_to,
-            a.valid @> %s::date current,s.name site,p.name project,h.code schedule,v.version
+            a.valid @> %s::date current,s.name site,p.name project,h.code schedule,v.version,a.planning
         FROM hora.assignment a
         LEFT JOIN hora.site s ON (s.company_id,s.id)=(a.company_id,a.site_id)
         LEFT JOIN hora.project p ON (p.company_id,p.id)=(a.company_id,a.project_id)
@@ -163,12 +163,15 @@ def assignments(db, u, employment_id):
         WHERE a.employment_id=%s ORDER BY lower(a.valid) DESC,a.id""", (u["today"], employment_id)).fetchall()
 
 
-def create_assignment(db, u, employment_id, site_id, project_id, modality, schedule_id, valid_from, valid_to):
+def create_assignment(db, u, employment_id, site_id, project_id, modality, schedule_id, valid_from, valid_to,
+                      planning="horario"):
     co = u["company_id"]
     if employment_id == u["employment_id"]:
         raise HTTPException(403, "Otra persona debe registrar tus asignaciones")
     if modality not in MODALITIES:
         raise HTTPException(422, "Modalidad no válida")
+    if planning not in ("horario", "rol", "libre"):
+        raise HTTPException(422, "Planificación no válida")
     if not site_id and modality in ("presencial", "hibrida"):
         raise HTTPException(422, "La modalidad presencial o híbrida requiere centro de trabajo")
     employment = db.execute("SELECT hired_on FROM hora.employment WHERE id=%s AND ended_on IS NULL FOR SHARE",
@@ -184,20 +187,24 @@ def create_assignment(db, u, employment_id, site_id, project_id, modality, sched
     if site_id and project_id and not db.execute(
             "SELECT 1 FROM hora.project_site WHERE project_id=%s AND site_id=%s", (project_id, site_id)).fetchone():
         raise HTTPException(422, "El proyecto no está vinculado a ese centro de trabajo")
-    version = db.execute("""SELECT id FROM hora.schedule_version WHERE schedule_id=%s
-        ORDER BY version DESC LIMIT 1""", (schedule_id,)).fetchone()
-    if not version:
-        raise HTTPException(422, "Selecciona un horario")
+    version = None
+    if planning == "horario":
+        version = db.execute("""SELECT id FROM hora.schedule_version WHERE schedule_id=%s
+            ORDER BY version DESC LIMIT 1""", (schedule_id,)).fetchone()
+        if not version:
+            raise HTTPException(422, "Selecciona un horario")
+    else:
+        schedule_id = None
     upper = valid_to + timedelta(days=1) if valid_to else None
     if db.execute("""SELECT 1 FROM hora.assignment WHERE employment_id=%s
         AND site_id IS NOT DISTINCT FROM %s AND project_id IS NOT DISTINCT FROM %s
         AND valid && daterange(%s,%s)""", (employment_id, site_id, project_id, valid_from, upper)).fetchone():
         raise HTTPException(409, "Ya existe una asignación al mismo centro y proyecto en esas fechas")
     row = db.execute("""INSERT INTO hora.assignment(company_id,employment_id,project_id,site_id,modality,
-            schedule,valid,schedule_id,schedule_version_id,actor_ref)
-        VALUES (%s,%s,%s,%s,%s,'{}',daterange(%s,%s),%s,%s,%s) RETURNING id""",
-        (co, employment_id, project_id, site_id, modality, valid_from, upper, schedule_id, version["id"],
-         str(u["id"]))).fetchone()
+            schedule,valid,schedule_id,schedule_version_id,actor_ref,planning)
+        VALUES (%s,%s,%s,%s,%s,'{}',daterange(%s,%s),%s,%s,%s,%s) RETURNING id""",
+        (co, employment_id, project_id, site_id, modality, valid_from, upper, schedule_id,
+         version["id"] if version else None, str(u["id"]), planning)).fetchone()
     audit(db, co, u["id"], "assignment.created", row["id"])
     return row["id"]
 

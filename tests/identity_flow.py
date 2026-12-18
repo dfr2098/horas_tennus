@@ -95,8 +95,8 @@ def run():
     with psycopg.connect() as db:
         site = db.execute("""INSERT INTO hora.site(company_id,name,timezone,kind)
             VALUES (%s,'Demo','UTC','test') RETURNING id""",(a,)).fetchone()[0]
-        db.execute("""INSERT INTO hora.assignment(company_id,employment_id,site_id,modality,schedule,valid)
-            VALUES (%s,%s,%s,'test','{}',daterange(current_date,NULL))""",(a,eid,site))
+        db.execute("""INSERT INTO hora.assignment(company_id,employment_id,site_id,modality,schedule,valid,planning)
+            VALUES (%s,%s,%s,'test','{}',daterange(current_date,NULL),'libre')""",(a,eid,site))
     supervisor,_ = invite("jefe","supervisor",site_id=str(site))
     assert len(api("employees",token=supervisor))==1
     multi,multi_account = invite("multi","auditor")

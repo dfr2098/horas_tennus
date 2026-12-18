@@ -1,0 +1,7 @@
+<form method="get" class="actions week">
+  <a class="button secondary" href="?semana={{ week - timedelta(days=7) }}" aria-label="Semana anterior">←</a>
+  <label>Semana del <input type="date" name="semana" value="{{ week }}"></label>
+  <button type="submit" class="secondary">Ver</button>
+  <a class="button secondary" href="?semana={{ week + timedelta(days=7) }}" aria-label="Semana siguiente">→</a>
+  <span class="muted">{{ week | fecha }} – {{ (week + timedelta(days=6)) | fecha }}{% if limits %} · Límite semanal {{ limits.weekly | dur }}, dobles hasta {{ limits.extra_weekly | dur }}{% endif %}</span>
+</form>

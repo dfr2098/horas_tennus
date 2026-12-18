@@ -7,18 +7,30 @@
     <h1>HORA · Entrar</h1>
     {{ messages(notice, error) }}
     <form method="post" action="/entrar" class="stack" autocomplete="on">
+      {% if saved %}
+      <p class="who-saved">Hola, <b>{{ saved[1] }}</b> · empresa <b>{{ saved[0] }}</b><br>
+        <a href="/entrar?cambiar=1">¿No eres tú? Entrar con otra cuenta</a></p>
+      <input type="hidden" name="empresa" value="{{ saved[0] }}">
+      <input type="text" name="usuario" value="{{ saved[1] }}" autocomplete="username" hidden>
+      <input type="hidden" name="recordar" value="1">
+      {% else %}
       <label>Código de empresa
         <input name="empresa" value="{{ empresa or '' }}" required pattern="[a-z0-9][a-z0-9\-]{2,31}" autocapitalize="none" spellcheck="false" autocomplete="organization">
       </label>
       <label>Usuario
-        <input name="usuario" required autocapitalize="none" spellcheck="false" autocomplete="username">
+        <input name="usuario" value="{{ usuario or '' }}" required autocapitalize="none" spellcheck="false" autocomplete="username">
       </label>
+      {% endif %}
       <label>Contraseña
-        <input type="password" name="password" required minlength="15" maxlength="128" autocomplete="current-password">
+        <input type="password" name="password" required minlength="15" maxlength="128" autocomplete="current-password" {% if saved %}autofocus{% endif %}>
       </label>
       <label>Código del autenticador
         <input name="otp" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
       </label>
+      {% if not saved %}
+      <label class="check"><input type="checkbox" name="recordar" value="1" checked> Recordar empresa y usuario en este equipo</label>
+      <p class="muted">Nunca se guarda la contraseña. Desmárcalo en equipos compartidos.</p>
+      {% endif %}
       <button type="submit">Entrar</button>
     </form>
     <p class="muted">¿Recibiste una invitación? <a href="/activar">Activa tu cuenta</a>.</p>

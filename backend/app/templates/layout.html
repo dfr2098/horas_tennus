@@ -15,6 +15,11 @@
       {% if u.roles | select("in", ["admin", "rh", "auditor", "supervisor"]) | list %}
       <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Tablero</a>
       <a href="/empleados" {% if path.startswith("/empleados") %}aria-current="page"{% endif %}>Empleados</a>
+      <a href="/jornadas" {% if path == "/jornadas" %}aria-current="page"{% endif %}>Jornadas</a>
+      <a href="/horas-extra" {% if path == "/horas-extra" %}aria-current="page"{% endif %}>Horas extra</a>
+      {% endif %}
+      {% if u.roles | select("in", ["admin", "rh", "supervisor"]) | list %}
+      <a href="/rol" {% if path == "/rol" %}aria-current="page"{% endif %}>Rol de turnos</a>
       {% endif %}
       {% if u.roles | select("in", ["admin", "rh", "auditor"]) | list %}
       <a href="/organizacion" {% if path == "/organizacion" %}aria-current="page"{% endif %}>Organización</a>

@@ -19,10 +19,12 @@
 {% if manage and not e.ended_on %}
 <details class="panel" {% if error %}open{% endif %}>
   <summary>Nueva asignación</summary>
-  {% if not schedules %}<p class="error">Primero registra un <a href="/horarios">horario</a>.</p>{% endif %}
   <form method="post" action="/empleados/{{ e.employment_id }}/asignaciones" class="stack">
     <input type="hidden" name="csrf" value="{{ u.csrf }}">
     <div class="fields">
+      <label>Planificación
+        <select name="planificacion" required>{% for k, v in PLANNING.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      </label>
       <label>Modalidad
         <select name="modalidad" required>{% for k, v in MODALITIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
       </label>
@@ -34,13 +36,13 @@
         <select name="proyecto"><option value="">Sin proyecto</option>
         {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}{% if p.sites %} · {{ p.sites }}{% endif %}</option>{% endfor %}</select>
       </label>
-      <label>Horario
-        <select name="horario" required>{% for h in schedules %}<option value="{{ h.id }}">{{ h.code }} v{{ h.version }} · {{ h.weekly_minutes | hours }} por semana</option>{% endfor %}</select>
+      <label>Horario (solo horario semanal)
+        <select name="horario"><option value="">—</option>{% for h in schedules %}<option value="{{ h.id }}">{{ h.code }} v{{ h.version }} · {{ h.weekly_minutes | hours }} por semana</option>{% endfor %}</select>
       </label>
       <label>Desde <input type="date" name="desde" value="{{ u.today }}" min="{{ e.hired_on }}" required></label>
       <label>Hasta (opcional) <input type="date" name="hasta"></label>
     </div>
-    <p class="muted">Presencial e híbrida requieren centro. El proyecto debe estar vinculado al centro elegido. Se aplica la versión vigente del horario.</p>
+    <p class="muted">Presencial e híbrida requieren centro. El proyecto debe estar vinculado al centro elegido. Con horario semanal se aplica la versión vigente del horario; con rol de turnos la supervisión programa cada turno en <a href="/rol">Rol de turnos</a>; sin horario fijo solo se mide el tiempo trabajado.</p>
     <div class="actions"><button type="submit">Asignar</button></div>
   </form>
 </details>

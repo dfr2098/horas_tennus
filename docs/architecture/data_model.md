@@ -13,6 +13,7 @@ Cada entidad privada lleva empresa y clave interna opaca. Referencias compuestas
 |Recepción 1:N mensajes, operación 1:N mensajes|ID externo, ámbito del canal, huella, tiempos, estado técnico, intentos, vencimiento de reserva|
 |Relación 1:N evento, jornada N:M evento por revisión|Folio único por empresa, actor, tipo, origen, recepción, procesamiento, fecha laboral, canal, mensaje, operación, sitio, latitud y longitud opcionales, H3, resultado espacial, política y antecedente|
 |Jornada 1:N segmentos y cálculos|Inicio, fin opcional, descanso, traslado, permanencia, ordinarias, extra, incidencias y versión reproducible|
+|Revisión de jornada 1:N horas extra, relación 1:N autorización y turno de rol|Desde 0005. Revisión con fecha laboral, zona, tipo diurna, nocturna o mixta, trabajado, pausas y nocturno. Extra por tipo doble, triple, exceso o siniestro con política y semana. Autorización previa extra o siniestro con tope y motivo. Turno de rol con inicio, fin y pausa, cancelado mediante registro que reemplaza. Todo de solo inserción|
 |Incidencia 1:N actuaciones y evidencias|Folio, descripción, tipo, responsable, estado, autor, motivo, huella y custodia|
 |Periodo 1:N cierre 1:N documento|Versión, filtros, emisor, momento, folios incluidos, huella y referencia a versión anterior|
 |Evento 1:N salidas, acción 1:N entradas de auditoría|Destino, clave lógica, intentos, próximo envío, identidad, sesión, decisión y evidencia|

@@ -470,3 +470,110 @@ GRANT UPDATE(end_reason) ON hora.employment TO attendance_app;
 UPDATE public.alembic_version SET version_num='0004' WHERE version_num='0003';
 \endif
 COMMIT;
+
+BEGIN;
+SELECT pg_advisory_xact_lock(812041);
+SELECT EXISTS (SELECT FROM public.alembic_version WHERE version_num='0004') AS actualizar \gset
+\if :actualizar
+-- BEGIN 0005
+-- Límites de LFT arts. 59, 61, 66 y 68 reformados DOF 01/05/2026, transitorios segundo y cuarto.
+CREATE FUNCTION hora.seed_policies(target uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$
+    INSERT INTO hora.policy(company_id,code,source,parameters,valid)
+    SELECT target,'mx-jornada',
+        'LFT arts. 59, 60, 61, 66 y 68 reformados DOF 01/05/2026, transitorios segundo y cuarto',
+        jsonb_build_object('weekly',w,'extra_weekly',x,'extra_daily',4,'extra_days',4,'triple_weekly',4,
+            'daily_total',12,'daily',jsonb_build_object('diurna',8,'nocturna',7,'mixta',7.5),
+            'night_from','20:00','night_to','06:00','mixed_night',3.5,'week_start','lunes'),
+        daterange(f,t)
+    FROM (VALUES (48,9,date '2026-05-01',date '2027-01-01'),(46,9,date '2027-01-01',date '2028-01-01'),
+                 (44,10,date '2028-01-01',date '2029-01-01'),(42,11,date '2029-01-01',date '2030-01-01'),
+                 (40,12,date '2030-01-01',NULL::date)) v(w,x,f,t)
+    ON CONFLICT DO NOTHING
+$$;
+REVOKE ALL ON FUNCTION hora.seed_policies(uuid) FROM PUBLIC;
+CREATE FUNCTION hora.company_policies() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+    PERFORM hora.seed_policies(NEW.id);
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION hora.company_policies() FROM PUBLIC;
+CREATE TRIGGER seed_policies AFTER INSERT ON hora.company
+    FOR EACH ROW EXECUTE FUNCTION hora.company_policies();
+SELECT hora.seed_policies(id) FROM hora.company
+    WHERE NOT EXISTS (SELECT FROM hora.policy p WHERE p.company_id=company.id AND p.code='mx-jornada');
+
+ALTER TABLE hora.assignment ADD COLUMN planning text;
+UPDATE hora.assignment SET planning = CASE WHEN schedule_version_id IS NULL THEN 'libre' ELSE 'horario' END;
+ALTER TABLE hora.assignment ALTER COLUMN planning SET NOT NULL,
+    ALTER COLUMN planning SET DEFAULT 'horario',
+    ADD CONSTRAINT assignment_planning CHECK (planning IN ('horario','rol','libre')
+        AND (planning = 'horario') = (schedule_version_id IS NOT NULL));
+
+ALTER TABLE hora.shift_revision
+    ADD COLUMN work_date date, ADD COLUMN timezone text, ADD COLUMN day_type text
+        CHECK (day_type IN ('diurna','nocturna','mixta')),
+    ADD COLUMN worked_seconds integer CHECK (worked_seconds >= 0),
+    ADD COLUMN break_seconds integer CHECK (break_seconds >= 0),
+    ADD COLUMN night_seconds integer CHECK (night_seconds >= 0),
+    ADD COLUMN actor_ref text, ADD COLUMN recorded_at timestamptz DEFAULT clock_timestamp();
+CREATE INDEX shift_week ON hora.shift_revision(company_id,employment_id,work_date);
+CREATE INDEX event_shift ON hora.event(company_id,employment_id,(details->>'shift'));
+
+CREATE TABLE hora.overtime (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), employment_id uuid NOT NULL,
+    revision_id uuid NOT NULL, policy_id uuid NOT NULL, work_date date NOT NULL, week_start date NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('doble','triple','exceso','emergencia')),
+    seconds integer NOT NULL CHECK (seconds > 0),
+    PRIMARY KEY(company_id,id), UNIQUE(company_id,revision_id,kind),
+    FOREIGN KEY(company_id,employment_id,revision_id) REFERENCES hora.shift_revision(company_id,employment_id,id),
+    FOREIGN KEY(company_id,policy_id) REFERENCES hora.policy,
+    CHECK (week_start <= work_date AND work_date < week_start + 7)
+);
+CREATE INDEX overtime_week ON hora.overtime(company_id,week_start,employment_id);
+CREATE TABLE hora.overtime_authorization (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), employment_id uuid NOT NULL,
+    work_date date NOT NULL, kind text NOT NULL CHECK (kind IN ('extra','siniestro')),
+    max_minutes integer NOT NULL CHECK (max_minutes BETWEEN 1 AND 720),
+    reason text NOT NULL CHECK (btrim(reason) <> ''), actor_ref text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(company_id,id),
+    FOREIGN KEY(company_id,employment_id) REFERENCES hora.employment
+);
+CREATE INDEX overtime_authorization_day ON hora.overtime_authorization(company_id,employment_id,work_date);
+CREATE TABLE hora.roster_shift (
+    company_id uuid NOT NULL, id uuid DEFAULT hora.uuid_v7(), employment_id uuid NOT NULL,
+    work_date date NOT NULL, starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL,
+    break_minutes integer NOT NULL DEFAULT 0 CHECK (break_minutes >= 0), site_id uuid,
+    replaces_id uuid, cancelled boolean NOT NULL DEFAULT false, actor_ref text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(company_id,id), UNIQUE(company_id,replaces_id),
+    FOREIGN KEY(company_id,employment_id) REFERENCES hora.employment,
+    FOREIGN KEY(company_id,site_id) REFERENCES hora.site,
+    FOREIGN KEY(company_id,replaces_id) REFERENCES hora.roster_shift,
+    CHECK (ends_at > starts_at AND ends_at - starts_at <= interval '24 hours'),
+    CHECK (break_minutes * interval '1 minute' < ends_at - starts_at),
+    CHECK (NOT cancelled OR replaces_id IS NOT NULL)
+);
+CREATE INDEX roster_day ON hora.roster_shift(company_id,work_date,employment_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['overtime','overtime_authorization','roster_shift'] LOOP
+        EXECUTE format('ALTER TABLE hora.%I ENABLE ROW LEVEL SECURITY',t);
+        EXECUTE format('ALTER TABLE hora.%I FORCE ROW LEVEL SECURITY',t);
+        EXECUTE format('CREATE POLICY tenant ON hora.%I USING
+            (company_id = nullif(current_setting(''hora.company_id'',true),'''')::uuid)',t);
+        EXECUTE format('CREATE TRIGGER protect_history BEFORE UPDATE OR DELETE OR TRUNCATE ON hora.%I
+            FOR EACH STATEMENT EXECUTE FUNCTION hora.reject_change()',t);
+    END LOOP;
+END $$;
+GRANT SELECT ON hora.policy TO attendance_app;
+GRANT SELECT,INSERT ON hora.event,hora.shift_revision,hora.shift_event,hora.segment,hora.overtime,
+    hora.overtime_authorization,hora.roster_shift TO attendance_app;
+-- END 0005
+UPDATE public.alembic_version SET version_num='0005' WHERE version_num='0004';
+\endif
+COMMIT;

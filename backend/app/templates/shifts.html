@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}Jornadas{% endblock %}
+{% block content %}
+<h1>Jornadas</h1>
+{% set week_extra = "&empleado=" ~ empleado if empleado else "" %}
+<form method="get" class="actions week">
+  <a class="button secondary" href="?semana={{ week - timedelta(days=7) }}{{ week_extra }}" aria-label="Semana anterior">←</a>
+  <label>Semana del <input type="date" name="semana" value="{{ week }}"></label>
+  <label>Empleado
+    <select name="empleado"><option value="">Todos</option>
+    {% for p in people %}<option value="{{ p.employment_id }}" {% if p.employment_id == empleado %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit" class="secondary">Ver</button>
+  <a class="button secondary" href="?semana={{ week + timedelta(days=7) }}{{ week_extra }}" aria-label="Semana siguiente">→</a>
+</form>
+<p class="muted">{{ week | fecha }} – {{ (week + timedelta(days=6)) | fecha }} · Límite semanal {{ limits.weekly | dur }} · Dobles hasta {{ limits.extra_weekly | dur }} por semana</p>
+
+{% if open %}
+<section class="panel">
+  <h2>Jornadas abiertas</h2>
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Empleado</th><th>Fecha</th><th>Entrada</th><th>Transcurrido</th></tr></thead>
+    <tbody>{% for s in open %}<tr>
+      <td data-label="Empleado">{{ s.name }}</td><td data-label="Fecha">{{ s.work_date | fecha }}</td>
+      <td data-label="Entrada">{{ s.occurred_at | local(u.timezone) }}</td>
+      <td data-label="Transcurrido">{% if s.elapsed > 43200 %}<span class="tag off">{{ s.elapsed | dur }}</span>{% else %}{{ s.elapsed | dur }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Jornadas cerradas</h2>
+  {% with show_name=true %}{% include "_shift_rows.html" %}{% endwith %}
+  <p class="muted">Diurna 06:00–20:00, nocturna 20:00–06:00 (art. 60 LFT). Una jornada con 3 h 30 min o más en horario nocturno se considera nocturna. Ordinario hasta 8, 7 o 7.5 horas por día según el tipo y hasta el límite semanal vigente.</p>
+</section>
+{% endblock %}

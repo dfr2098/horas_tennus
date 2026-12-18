@@ -8,7 +8,7 @@
     <td data-label="Centro">{{ a.site or "—" }}</td>
     <td data-label="Proyecto">{{ a.project or "—" }}</td>
     <td data-label="Modalidad">{{ MODALITIES.get(a.modality, a.modality) }}</td>
-    <td data-label="Horario">{% if a.schedule %}{{ a.schedule }} v{{ a.version }}{% else %}—{% endif %}</td>
+    <td data-label="Horario">{% if a.schedule %}{{ a.schedule }} v{{ a.version }}{% else %}{{ PLANNING.get(a.planning, "—") }}{% endif %}</td>
     <td data-label="Estado">{% if a.current %}<span class="tag on">Vigente</span>{% else %}<span class="tag">No vigente</span>{% endif %}</td>
     {% if manage %}<td>
       {% if a.valid_to is none or a.valid_to >= u.today %}

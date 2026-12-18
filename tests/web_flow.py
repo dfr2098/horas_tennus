@@ -1,91 +1,12 @@
 """Ejecutar con make probar-web. Solo admite bases de prueba generadas localmente."""
 from datetime import timedelta
-import os
 import re
-import subprocess
-import sys
-import time
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
-from uuid import uuid4
 
 import psycopg
 import pyotp
 
 from app.bootstrap import create_company
-
-if not re.fullmatch(r"hora_test_[0-9a-f]{32}", os.environ["PGDATABASE"]):
-    sys.exit("Se requiere una base temporal")
-
-BASE = "http://127.0.0.1:8902"
-UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-password = uuid4().hex
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
-
-
-opener = build_opener(NoRedirect)
-
-
-class Browser:
-    def __init__(self):
-        self.cookie = None
-        self.csrf = None
-
-    def go(self, path, data=None, status=200, upload=None, headers=None):
-        head = dict(headers or {})
-        body = None
-        if upload is not None:
-            boundary = uuid4().hex
-            parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
-                     for k, v in (data or {}).items()]
-            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="archivo"; filename="e.csv"\r\n'
-                         f'Content-Type: text/csv\r\n\r\n{upload}\r\n--{boundary}--\r\n')
-            body = "".join(parts).encode()
-            head["Content-Type"] = "multipart/form-data; boundary=" + boundary
-        elif data is not None:
-            body = urlencode(data, doseq=True).encode()
-            head["Content-Type"] = "application/x-www-form-urlencoded"
-        if body is not None:
-            head.setdefault("Origin", BASE)
-        if self.cookie:
-            head["Cookie"] = self.cookie
-        try:
-            response = opener.open(Request(BASE + path, body, head), timeout=10)
-        except HTTPError as error:
-            response = error
-        with response:
-            text = response.read().decode()
-            assert response.status == status, (path, status, response.status, text[:400])
-            assert password not in text
-            cookie = response.headers.get("Set-Cookie")
-            if cookie:
-                pair = cookie.split(";")[0]
-                self.cookie = None if pair.endswith("=") or pair.endswith('=""') else pair
-                assert "HttpOnly" in cookie and "SameSite=strict" in cookie and "Secure" in cookie
-            found = re.search(r'name="csrf" value="([0-9a-f]{64})"', text)
-            if found:
-                self.csrf = found.group(1)
-            return response, text
-
-    def post(self, path, data=None, status=303, **kw):
-        return self.go(path, {"csrf": self.csrf, **(data or {})}, status, **kw)
-
-    def login(self, company, user, seed, status=303):
-        return self.go("/entrar", dict(empresa=company, usuario=user, password=password,
-                                       otp=pyotp.TOTP(seed).now()), status)
-
-
-def location(response):
-    return response.headers["Location"]
-
-
-def option(text, label):
-    return re.search(rf'<option value="({UUID})">{re.escape(label)}', text).group(1)
+from tests.browser import UUID, Browser, location, option, password, serve
 
 
 def run():
@@ -111,9 +32,10 @@ def run():
     guest.go("/entrar", {"empresa": "demo-a"}, 403, headers={"Origin": "http://evil.example"})
     guest.go("/entrar", {"empresa": "demo-a"}, 403, headers={"Origin": "null"})
     assert response.headers["Referrer-Policy"] == "same-origin"
-    response, _ = admin.login("demo-a", "root", seeds[0])
-    assert admin.cookie.startswith("__Host-hora=")
+    response, _ = admin.login("demo-a", "root", seeds[0], remember=True)
+    assert admin.cookie.startswith("__Host-hora=") and admin.cookies["__Host-hora-recordar"] == "demo-a|root"
     other.login("demo-b", "root", seeds[1])
+    assert "__Host-hora-recordar" not in other.cookies
     other.go("/")
     _, text = admin.go("/")
     assert "Tablero" in text and today.strftime("%d/%m/%Y") in text
@@ -267,18 +189,19 @@ def run():
     admin.post("/salir")
     assert admin.cookie is None
     admin.go("/", status=303)
+    _, text = admin.go("/entrar")
+    assert "Hola, <b>root</b>" in text and 'name="usuario"' in text and "Código de empresa" not in text
+    _, text = admin.go("/entrar", dict(empresa="demo-a", usuario="root", password=password, otp="000000",
+                                       recordar="1"), 401)
+    assert "Hola, <b>root</b>" in text and "Datos de acceso incorrectos" in text
+    _, text = admin.go("/entrar?cambiar=1")
+    assert "Código de empresa" in text and "__Host-hora-recordar" not in admin.cookies
+    _, text = admin.go("/entrar")
+    assert "Hola," not in text
     print("OK · cierre de asignación, baja con fecha local y motivo, revocación y cierre de sesión")
+    print("OK · recordar empresa y usuario, sin contraseña, y olvidar con otra cuenta")
 
 
-process = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", "8902", "--no-access-log"])
-try:
-    for _ in range(60):
-        try:
-            with urlopen(BASE + "/health", timeout=2):
-                break
-        except URLError:
-            time.sleep(.2)
-    run()
-finally:
-    process.terminate()
-    process.wait(timeout=10)
+if __name__ == "__main__":
+    from tests.workday_flow import run as workdays
+    serve(run, workdays)

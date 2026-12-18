@@ -3,16 +3,70 @@
 {% block content %}
 <h1>Mi registro</h1>
 {% if me %}
+<section class="panel mark">
+  <h2>Marcar</h2>
+  <p class="muted">Hoy {{ u.today | fecha }} · Programado: {% if plan %}{{ plan | join(", ") }}{% else %}sin turno programado{% endif %}</p>
+  {% if shift %}
+  <p class="state">Jornada abierta desde <b>{{ shift.occurred_at | local(shift.timezone) }}</b>
+    {% if shift.work_date != u.today %}del {{ shift.work_date | fecha }}{% endif %}
+    {% if shift.paused %}<span class="tag">En pausa</span>{% else %}<span class="tag on">Trabajando</span>{% endif %}</p>
+  <div class="actions">
+    <form method="post" action="/marcar" class="grow">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}"><input type="hidden" name="op" value="{{ op }}">
+      {% if shift.paused %}
+      <button type="submit" name="accion" value="regreso" class="big">Terminar pausa</button>
+      {% else %}
+      <button type="submit" name="accion" value="pausa" class="big secondary">Iniciar pausa</button>
+      {% endif %}
+    </form>
+    <form method="post" action="/marcar" class="grow" hx-confirm="¿Registrar tu salida?">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}"><input type="hidden" name="op" value="{{ op }}">
+      <button type="submit" name="accion" value="salida" class="big danger">Registrar salida</button>
+    </form>
+  </div>
+  {% else %}
+  <form method="post" action="/marcar" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <input type="hidden" name="op" value="{{ op }}">
+    {% if active %}
+    {% if active | length > 1 %}
+    <label>¿Dónde trabajas hoy?
+      <select name="asignacion" required>{% for a in active %}<option value="{{ a.id }}">{{ a.site or MODALITIES[a.modality] }}{% if a.project %} · {{ a.project }}{% endif %}</option>{% endfor %}</select>
+    </label>
+    {% else %}
+    <input type="hidden" name="asignacion" value="{{ active[0].id }}">
+    <p class="state">{{ active[0].site or MODALITIES[active[0].modality] }}{% if active[0].project %} · {{ active[0].project }}{% endif %}</p>
+    {% endif %}
+    <div class="actions"><button type="submit" name="accion" value="entrada" class="big">Registrar entrada</button></div>
+    {% else %}
+    <p class="muted">No tienes una asignación vigente hoy. Pide a Recursos humanos que la registre.</p>
+    {% endif %}
+  </form>
+  {% endif %}
+  <p class="muted">La hora la pone el servidor al recibir la marca. No se registra tu ubicación.</p>
+</section>
+
+{% if summary %}
+<section class="panel">
+  <h2>Esta semana</h2>
+  <div class="stats">
+    <div class="stat"><b>{{ summary.worked | dur }}</b>Trabajado</div>
+    <div class="stat"><b>{{ summary.ordinary | dur }}</b>Ordinario</div>
+    <div class="stat"><b>{{ summary.extra | dur }}</b>Extra</div>
+    <div class="stat"><b>{{ summary.limit | dur }}</b>Límite semanal</div>
+  </div>
+  {% with rows=recent %}{% include "_shift_rows.html" %}{% endwith %}
+</section>
+{% endif %}
+
 <section class="panel">
   <h2>{{ me.name }}</h2>
   <p>Puesto: {{ me.position }} · Ingreso: {{ me.hired_on | fecha }}</p>
-</section>
-<section class="panel">
-  <h2>Mis asignaciones</h2>
+  <h3>Mis asignaciones</h3>
   {% include "_assignments.html" %}
 </section>
 {% else %}
 <section class="panel"><p class="muted">Tu cuenta no está vinculada a una relación laboral.</p></section>
 {% endif %}
-<p class="muted">La consulta de entradas y salidas se habilitará con el motor de asistencia. Para solicitudes sobre tus datos personales usa <a href="/privacidad">Privacidad</a>.</p>
+<p class="muted">Para solicitudes sobre tus datos personales usa <a href="/privacidad">Privacidad</a>. Las correcciones de marcas se atenderán como incidencias.</p>
 {% endblock %}

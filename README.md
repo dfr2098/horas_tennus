@@ -1,6 +1,6 @@
 # Registro de jornada en campo · México
 
-Fase 4 · [Administración web](docs/testing/phase4.md), pendiente de aprobación. Antes [Fase 3 · Directorio y acceso](docs/testing/phase3.md). Sin certificación. [Jaiva](https://github.com/dfr2098/jaiva.git) es el motor de integración elegido y mantiene su propio despliegue. El repositorio de Jaiva pertenece al motor y no es el remoto de asistencia.
+Fase 5 · [Jornadas y horas extra](docs/testing/phase5.md), aprobada el 17/12/2026. Antes [Fase 4 · Administración web](docs/testing/phase4.md) y [Fase 3 · Directorio y acceso](docs/testing/phase3.md). Sin certificación. [Jaiva](https://github.com/dfr2098/jaiva.git) es el motor de integración elegido y mantiene su propio despliegue. El repositorio de Jaiva pertenece al motor y no es el remoto de asistencia.
 
 ## Instalación local
 
@@ -62,7 +62,7 @@ Desde la raíz usa `make` o `python3 hora.py` para abrir el menú. En Windows us
 |make logs|Mostrar las últimas 50 líneas por servicio|
 |make empresa|Registrar empresa y administrador desde terminal privada con autenticador TOTP|
 |make probar-acceso|Ensayar la API en una base desechable y eliminarla al terminar|
-|make probar-web|Ensayar la interfaz web con dos empresas ficticias en una base desechable|
+|make probar-web|Ensayar la interfaz web, el marcaje y el cálculo de jornadas con empresas ficticias en una base desechable|
 |make tablas|Consultar tablas de aplicación|
 |make sql|Abrir psql con attendance_probe y lectura por defecto. Salir con `\q`|
 |make modelo|Mostrar [el script de creación](database/db_hora.sql)|
@@ -72,6 +72,6 @@ Desde la raíz usa `make` o `python3 hora.py` para abrir el menú. En Windows us
 |make version|Consultar versión Alembic|
 |make probar-db|Ensayar instalación y restauración en tres bases desechables del clúster local|
 
-En un volumen nuevo la imagen crea la base configurada en POSTGRES_DB. El script comprueba su existencia e instala las revisiones hasta 0004. Con un volumen existente ejecuta `make crear-db` para aplicar el script manualmente. Se ejecuta con permisos administrativos, revisa el archivo antes de usarlo. No borra datos ni crea tablas laborales.
+En un volumen nuevo la imagen crea la base configurada en POSTGRES_DB. El script comprueba su existencia e instala las revisiones hasta 0005. Con un volumen existente ejecuta `make crear-db` para aplicar el script manualmente. Se ejecuta con permisos administrativos, revisa el archivo antes de usarlo. No borra datos ni crea tablas laborales.
 
 El [prompt de diseño](docs/architecture/prompt_db.md) se edita por separado. Para guardarlo con el contexto documental usa `make prompt > prompt_hora.md`.

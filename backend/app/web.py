@@ -1,6 +1,6 @@
 """Plataforma web administrativa con Jinja2 y HTMX. Sin lógica de negocio propia."""
 import csv
-from datetime import date
+from datetime import date, time, timedelta
 from hashlib import sha256
 import hmac
 import io
@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
@@ -16,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 import psycopg
 
-from . import catalog
+from . import catalog, workday
 from .directory import (Activate, Employee, Grant, Invitation, Login, add_grant, disable_account,
                         employees, end_employment, hire_employee, invite_account, open_privacy,
                         privacy_requests, resolve_request, revoke_grant)
@@ -26,6 +27,10 @@ router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 SECURE = os.environ.get("WEB_COOKIE_SECURE", "1") != "0"
 COOKIE = "__Host-hora" if SECURE else "hora"
+REMEMBER = COOKIE + "-recordar"
+REMEMBER_DAYS = 180
+CODE_RE = r"[a-z0-9][a-z0-9-]{2,31}"
+LOGIN_RE = r"[a-z0-9._@+-]{3,80}"
 SAFE = ("GET", "HEAD")
 IMPORT_PATH = "/empleados/importar"
 IMPORT_COLUMNS = ["nombre", "curp", "puesto", "fecha_ingreso", "version_aviso",
@@ -43,7 +48,8 @@ NOTICES = {"alta": "Empleado registrado", "baja": "Baja registrada", "asignada":
            "proyecto": "Proyecto registrado", "horario": "Horario registrado",
            "version": "Nueva versión del horario registrada", "rol": "Rol agregado", "revocado": "Rol revocado",
            "deshabilitada": "Cuenta deshabilitada", "solicitud": "Solicitud registrada",
-           "resuelta": "Solicitud resuelta"}
+           "resuelta": "Solicitud resuelta", "autorizada": "Autorización registrada",
+           "turno": "Turno programado", "turno_cancelado": "Turno cancelado", **workday.DONE}
 KINDS = {"acceso": "Acceso", "rectificacion": "Rectificación", "cancelacion": "Cancelación",
          "oposicion": "Oposición"}
 
@@ -56,11 +62,29 @@ def day_label(value):
     return value.strftime("%d/%m/%Y") if value else ""
 
 
+def duration(seconds):
+    minutes = round((seconds or 0) / 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60} h" + (f" {minutes % 60:02d} min" if minutes % 60 else "")
+
+
+def clock(seconds):
+    minutes = round((seconds or 0) / 60)
+    return f"{minutes // 60}:{minutes % 60:02d}"
+
+
+def local_time(value, zone, pattern="%H:%M"):
+    return value.astimezone(ZoneInfo(zone)).strftime(pattern) if value else ""
+
+
 STATIC = Path(__file__).parent / "static"
 ASSETS = {f.name: f"/static/{f.name}?v={sha256(f.read_bytes()).hexdigest()[:12]}" for f in STATIC.iterdir()}
 templates.env.globals.update(ASSETS=ASSETS, ROLES=ROLES, SITE_KINDS=catalog.SITE_KINDS, MODALITIES=catalog.MODALITIES,
-                             WEEKDAYS=catalog.WEEKDAYS, ZONES=catalog.ZONES, KINDS=KINDS)
-templates.env.filters.update(hours=hours, fecha=day_label)
+                             WEEKDAYS=catalog.WEEKDAYS, ZONES=catalog.ZONES, KINDS=KINDS,
+                             DAY_TYPES=workday.DAY_TYPES, OVERTIME=workday.OVERTIME, PLANNING=workday.PLANNING,
+                             AUTH_KINDS=workday.AUTH_KINDS, auth_status=workday.auth_status, timedelta=timedelta)
+templates.env.filters.update(hours=hours, fecha=day_label, dur=duration, hm=clock, local=local_time)
 
 
 async def posted(request: Request):
@@ -146,28 +170,47 @@ def date_field(form, name, required=True):
 # Acceso
 
 
+def remembered(request):
+    code, _, login = (request.cookies.get(REMEMBER) or "").partition("|")
+    if re.fullmatch(CODE_RE, code) and re.fullmatch(LOGIN_RE, login):
+        return code, login
+    return None
+
+
 @router.get("/entrar")
-def login_page(request: Request):
-    return page(request, "login.html")
+def login_page(request: Request, cambiar: bool = False):
+    saved = None if cambiar else remembered(request)
+    response = page(request, "login.html", saved=saved)
+    if cambiar:
+        response.delete_cookie(REMEMBER, path="/", secure=SECURE, httponly=True, samesite="lax")
+    return response
 
 
 @router.post("/entrar")
 def login_submit(request: Request, form=Depends(posted)):
     code = (form.get("empresa") or "").strip().lower()
+    login = (form.get("usuario") or "").strip().lower()
     try:
-        data = Login(company_id=UUID(int=0), login=(form.get("usuario") or "").strip().lower(),
+        data = Login(company_id=UUID(int=0), login=login,
                      password=form.get("password") or "", otp=(form.get("otp") or "").strip())
-        company = company_by_code(code) if re.fullmatch(r"[a-z0-9][a-z0-9-]{2,31}", code) else None
+        company = company_by_code(code) if re.fullmatch(CODE_RE, code) else None
         if not company:
             burn_verification()
             raise unauthorized()
         token = authenticate(data.model_copy(update={"company_id": company}))["access_token"]
     except (HTTPException, ValidationError) as error:
         busy = getattr(error, "status_code", 401) == 429
-        return page(request, "login.html", status=429 if busy else 401, empresa=code,
+        saved = remembered(request)
+        return page(request, "login.html", status=429 if busy else 401, empresa=code, usuario=login,
+                    saved=saved if saved == (code, login) else None,
                     error="Demasiados intentos. Espera unos minutos" if busy else "Datos de acceso incorrectos")
     response = RedirectResponse("/", 303)
     response.set_cookie(COOKIE, token, max_age=28800, httponly=True, secure=SECURE, samesite="strict", path="/")
+    if form.get("recordar") and re.fullmatch(LOGIN_RE, login):
+        response.set_cookie(REMEMBER, f"{code}|{login}", max_age=REMEMBER_DAYS * 86400, httponly=True,
+                            secure=SECURE, samesite="lax", path="/")
+    else:
+        response.delete_cookie(REMEMBER, path="/", secure=SECURE, httponly=True, samesite="lax")
     return response
 
 
@@ -196,7 +239,7 @@ def activate_submit(request: Request, form=Depends(posted)):
     try:
         data = Activate(company_id=UUID(int=0), login=login, password=form.get("password") or "",
                         code=(form.get("codigo") or "").strip())
-        company = company_by_code(code) if re.fullmatch(r"[a-z0-9][a-z0-9-]{2,31}", code) else None
+        company = company_by_code(code) if re.fullmatch(CODE_RE, code) else None
         if not company:
             burn_verification()
             raise unauthorized()
@@ -231,18 +274,134 @@ def home(request: Request, ctx=Depends(web_user)):
             {"d": u["today"]}).fetchone()
     else:
         team = employees(db, u, limit=100, status="activos")
-    return page(request, "home.html", u, stats=stats, team=team)
+    return page(request, "home.html", u, stats=stats, team=team, alerts=workday.alerts(db, u, u["today"]))
 
 
-@router.get("/mi")
-def mine(request: Request, ctx=Depends(web_user)):
-    db, u = ctx
-    me = assigned = None
+def mine_page(request, db, u, status=200, **extra):
+    me = assigned = shift = summary = None
+    active, recent, plan = [], [], []
     if u["employment_id"]:
         rows = employees(db, u, u["employment_id"], 1)
         me = rows[0] if rows else None
         assigned = catalog.assignments(db, u, u["employment_id"])
-    return page(request, "me.html", u, me=me, assigned=assigned)
+        active = workday.active_assignments(db, u["employment_id"], u["today"])
+        shift = workday.open_shift(db, u["employment_id"])
+        recent = workday.shifts(db, u, workday.week_start(u["today"]), [u["employment_id"]]) if me else []
+        summary = workday.week_summary(db, u["employment_id"], u["today"]) if me else None
+        plan = workday.planned(db, u["employment_id"], u["today"])
+    return page(request, "me.html", u, status, me=me, assigned=assigned, active=active, shift=shift,
+                recent=recent, summary=summary, plan=plan, op=workday.operation(), **extra)
+
+
+@router.get("/mi")
+def mine(request: Request, ctx=Depends(web_user)):
+    return mine_page(request, *ctx)
+
+
+@router.post("/marcar")
+def mark(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    action = form.get("accion")
+    if not u["employment_id"]:
+        raise HTTPException(403, "Tu cuenta no está vinculada a una relación laboral")
+    _, error = attempt(db, lambda: workday.record_mark(
+        db, u, u["employment_id"], action, workday.as_uuid(form.get("op")), uuid_field(form, "asignacion")))
+    if error:
+        return mine_page(request, db, u, 409, error=error)
+    return back("/mi", action)
+
+
+# Jornadas, horas extra y rol de turnos
+
+
+def scoped_people(db, u):
+    return employees(db, u, limit=500, status="activos")
+
+
+@router.get("/jornadas")
+def shifts_page(request: Request, semana: str = "", empleado: UUID | None = None, ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "auditor", "supervisor")
+    week = workday.parse_week(semana, u["today"])
+    ids = [empleado] if empleado else None
+    return page(request, "shifts.html", u, week=week, rows=workday.shifts(db, u, week, ids),
+                open=workday.open_shifts(db, u, ids), people=scoped_people(db, u), empleado=empleado,
+                limits=workday.week_limits(workday.policies(db), week))
+
+
+def overtime_page(request, db, u, semana="", status=200, **extra):
+    week = workday.parse_week(semana, u["today"])
+    rows = [r for r in workday.shifts(db, u, week) if r["extra_seconds"]]
+    return page(request, "overtime.html", u, status, week=week, rows=rows,
+                grants=workday.authorizations(db, u, week), people=scoped_people(db, u),
+                limits=workday.week_limits(workday.policies(db), week), **extra)
+
+
+@router.get("/horas-extra")
+def overtime(request: Request, semana: str = "", ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "auditor", "supervisor")
+    return overtime_page(request, db, u, semana)
+
+
+@router.post("/horas-extra")
+def overtime_authorize(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "supervisor")
+
+    def submit():
+        try:
+            minutes = round(float((form.get("horas") or "0").replace(",", ".")) * 60)
+        except ValueError:
+            raise HTTPException(422, "Horas no válidas") from None
+        return workday.authorize(db, u, uuid_field(form, "empleado", True), date_field(form, "fecha"), minutes,
+                                 form.get("tipo"), catalog.clean(form.get("motivo"), "Motivo", 300))
+    _, error = attempt(db, submit)
+    if error:
+        return overtime_page(request, db, u, form.get("fecha") or "", 422, error=error)
+    return back("/horas-extra", "autorizada")
+
+
+def roster_page(request, db, u, semana="", status=200, **extra):
+    week = workday.parse_week(semana, u["today"])
+    return page(request, "roster.html", u, status, week=week, rows=workday.roster(db, u, week),
+                people=scoped_people(db, u), days=[week + timedelta(days=i) for i in range(7)], **extra)
+
+
+@router.get("/rol")
+def roster(request: Request, semana: str = "", ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "supervisor")
+    return roster_page(request, db, u, semana)
+
+
+@router.post("/rol")
+def roster_add(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "supervisor")
+
+    def submit():
+        try:
+            start, end = time.fromisoformat(form.get("entrada", "")), time.fromisoformat(form.get("salida", ""))
+            pause = int(form.get("pausa") or 0)
+        except ValueError:
+            raise HTTPException(422, "Revisa entrada, salida y pausa") from None
+        return workday.add_roster(db, u, uuid_field(form, "empleado", True), date_field(form, "fecha"),
+                                  start, end, pause)
+    _, error = attempt(db, submit)
+    if error:
+        return roster_page(request, db, u, form.get("fecha") or "", 422, error=error)
+    return RedirectResponse(f"/rol?semana={form.get('fecha')}&ok=turno", 303)
+
+
+@router.post("/rol/{roster_id}/cancelar")
+def roster_cancel(request: Request, roster_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "supervisor")
+    _, error = attempt(db, lambda: workday.cancel_roster(db, u, roster_id))
+    if error:
+        return roster_page(request, db, u, form.get("semana") or "", 422, error=error)
+    return RedirectResponse(f"/rol?semana={form.get('semana') or ''}&ok=turno_cancelado", 303)
 
 
 # Empleados
@@ -372,7 +531,8 @@ def assignment_create(request: Request, employee_id: UUID, form=Depends(posted),
     need(u, "admin", "rh")
     _, error = attempt(db, lambda: catalog.create_assignment(
         db, u, employee_id, uuid_field(form, "centro"), uuid_field(form, "proyecto"), form.get("modalidad"),
-        uuid_field(form, "horario", True), date_field(form, "desde"), date_field(form, "hasta", False)))
+        uuid_field(form, "horario"), date_field(form, "desde"), date_field(form, "hasta", False),
+        form.get("planificacion") or "horario"))
     if error:
         return employee_detail(request, db, u, employee_id, 422, error=error)
     return back(f"/empleados/{employee_id}", "asignada")

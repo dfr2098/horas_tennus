@@ -67,7 +67,19 @@ Consulta del 17/12/2026. La nota STPS 5807804 en SIDOF conserva el texto archiva
 |---|---|
 |MX02|Obligación de puesto o categoría. Alta individual e importación exigen puesto. El cambio de puesto con historial reproducible aún no existe en web ni API|
 |MX04, MX22|Obligación de evaluar excepciones por centro. Centros y asignaciones permiten contar personas por centro. Cálculo de microcentros, expediente de excepción y confianza con autonomía pendientes. El rol supervisor del sistema no equivale a la categoría de Quinta XV|
-|MX08|Cuenta individual con contraseña y TOTP, revocación de roles y sesiones. Identificación por canal pendiente|
+|MX08|Cuenta individual con contraseña y TOTP, revocación de roles y sesiones. Decisión técnica: recordar empresa y usuario en el navegador no sustituye ningún factor. Identificación por canal pendiente|
 |MX13|Baja con último día laborado y motivo, que fija el inicio del año posterior de conservación. Bloqueo de purga y reingreso pendientes de F12|
 |MX20|Obligación de registrar jornadas presenciales y de teletrabajo en esquemas híbridos. Asignación admite modalidad híbrida y teletrabajo sin exigir ubicación remota. Conciliación de semana mixta pendiente de F5|
 |P04|Solicitud ARCO del titular y resolución referenciada desde la web. Plazos y acreditación de representantes siguen a cargo del responsable|
+
+## Fase 5 · jornadas y horas extra
+
+Contraste del 17/12/2026. La LFT consolidada descargada de Cámara de Diputados conserva la huella SHA-256 del [archivo](official/README.md), por lo que los arts. 58–68 y los transitorios segundo y cuarto del decreto DOF 01/05/2026 no cambiaron. La nota STPS 5807804 sigue disponible en SIDOF. Las reglas y decisiones están en [labor_rules.md](labor_rules.md#fase-5--cálculo-implementado). El [registro de pruebas](../testing/phase5.md), tests/test_workday.py y tests/workday_flow.py usan datos sintéticos. Ninguna fila acredita cumplimiento sin revisión jurídica.
+
+|ID|Control disponible y evidencia pendiente|
+|---|---|
+|MX03|Obligación de fecha, inicio, fin, horas ordinarias y extra. Cada salida crea una revisión de jornada con fecha laboral, zona IANA, inicio, fin, pausas, tiempo nocturno, tipo de jornada, ordinario y extra por tipo, vinculada a sus marcas y a la política vigente. Incidencias, descansos semanales, vacaciones y festivos pendientes de fases posteriores|
+|MX05|Obligación de acceso individual. Mi registro muestra a cada persona sus jornadas y su resumen semanal. Las vistas de jornadas y horas extra se limitan por rol y ámbito, y devuelven 404 entre empresas. Exportación individual pendiente de F11|
+|MX07|Obligación de hora exacta automática. La marca web usa la hora del servidor de base de datos y rechaza marcas anteriores a la última registrada. El desfase de reloj del dispositivo no se mide todavía en web. Alerta de reloj desviado pendiente de F13|
+|MX20|Obligación de registrar jornadas presenciales y de teletrabajo. La marca no pide ubicación y se guarda como sin ubicación. La zona horaria sale del centro o, sin centro, de la empresa. Semana mixta conciliada por persona con independencia de la modalidad. Conciliación entre dos centros con traslado pendiente de F6|
+|L02|Obligación de límites graduales. Tabla anual como política por empresa con vigencia. Cálculo de diurna, nocturna y mixta, máximos diarios, tope semanal ordinario, dobles hasta 4 h diarias en 4 días y tope anual del art. 66, triples hasta 4 h semanales, exceso sobre 12 h y siniestro sin recargo. Decisión técnica: semana de lunes a domingo, prorrateo por días en semana de transición, asignación cronológica y autorización previa del supervisor. Opción comercial descartada por la empresa: reporte de nómina. Descansos, vacaciones y festivos quedan para después de F5. Conciliación con prenómina y regímenes especiales pendiente de revisión jurídica|

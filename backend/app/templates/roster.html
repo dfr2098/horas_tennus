@@ -1,0 +1,52 @@
+{% extends "layout.html" %}
+{% block title %}Rol de turnos{% endblock %}
+{% block content %}
+<h1>Rol de turnos</h1>
+{% include "_week.html" %}
+
+<details class="panel" {% if error or not rows %}open{% endif %}>
+  <summary>Programar turno</summary>
+  <form method="post" action="/rol" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Empleado
+        <select name="empleado" required>{% for p in people if p.employment_id != u.employment_id %}<option value="{{ p.employment_id }}">{{ p.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Fecha <input type="date" name="fecha" value="{{ days[0] if days[0] > u.today else u.today }}" required></label>
+      <label>Entrada <input type="time" name="entrada" value="22:00" required></label>
+      <label>Salida <input type="time" name="salida" value="06:00" required></label>
+      <label>Pausa (min) <input type="number" name="pausa" value="30" min="0" max="600"></label>
+    </div>
+    <p class="muted">Si la salida es menor que la entrada, el turno termina al día siguiente. El turno se asigna a la fecha en que inicia. Cambiar un turno es cancelarlo y programarlo de nuevo; ambos quedan en el historial.</p>
+    <div class="actions"><button type="submit">Programar</button></div>
+  </form>
+</details>
+
+<section class="panel">
+  <h2>Turnos programados</h2>
+  {% if rows %}
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Empleado</th>{% for d in days %}<th>{{ WEEKDAYS[d.weekday()][:3] }} {{ d.day }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for name, items in rows | groupby("name") %}
+    <tr>
+      <td data-label="Empleado">{{ name }}</td>
+      {% for d in days %}
+      <td data-label="{{ WEEKDAYS[d.weekday()] }} {{ d.day }}">
+        {% for r in items if r.work_date == d %}
+        <div class="shift">{{ r.starts_at | local(r.tz) }}–{{ r.ends_at | local(r.tz) }}
+          <form method="post" action="/rol/{{ r.id }}/cancelar" class="inline" hx-confirm="¿Cancelar este turno?">
+            <input type="hidden" name="csrf" value="{{ u.csrf }}"><input type="hidden" name="semana" value="{{ week }}">
+            <button type="submit" class="small secondary" aria-label="Cancelar turno">×</button>
+          </form>
+        </div>
+        {% else %}<span class="muted">—</span>{% endfor %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Sin turnos programados en esta semana.</p>{% endif %}
+</section>
+{% endblock %}

@@ -20,17 +20,28 @@ def create_company(db, name, rfc, login, password, seed, step=None, code=None):
 
 if __name__ == "__main__":
     import re
-    name = input("Razón social: ").strip()
-    rfc = input("RFC: ").strip().upper()
-    code = input("Código corto de empresa para iniciar sesión (minúsculas, números y guion): ").strip().lower()
-    login = input("Usuario administrador: ").strip().lower()
-    if (not name or not re.fullmatch(r"[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}",rfc)
-            or not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,31}",code)
-            or not re.fullmatch(r"[a-z0-9._@+-]{3,80}",login)):
-        raise SystemExit("Revisa nombre, formato del RFC, código de empresa y usuario")
-    password = getpass("Contraseña (15–128 caracteres): ")
-    if not password.strip() or not 15 <= len(password) <= 128 or password != getpass("Repetir contraseña: "):
-        raise SystemExit("Contraseña inválida o diferente")
+    def ask(prompt, pattern, hint, transform):
+        while True:
+            value = transform(input(prompt).strip())
+            if re.fullmatch(pattern, value):
+                return value
+            print(hint)
+
+    name = ask("Razón social: ", r".{1,200}", "Escribe la razón social", str)
+    rfc = ask("RFC: ", r"[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}",
+              "RFC inválido: 3 o 4 letras, 6 dígitos de fecha y 3 de homoclave, por ejemplo XAXX010101000", str.upper)
+    code = ask("Código corto de empresa para iniciar sesión (minúsculas, números y guion): ",
+               r"[a-z0-9][a-z0-9-]{2,31}", "Código inválido: de 3 a 32 caracteres, minúsculas, números o guion", str.lower)
+    login = ask("Usuario administrador: ", r"[a-z0-9._@+-]{3,80}",
+                "Usuario inválido: de 3 a 80 caracteres, minúsculas, números o . _ @ + -", str.lower)
+    while True:
+        password = getpass("Contraseña (15–128 caracteres, no se muestra al escribir): ")
+        if not password.strip() or not 15 <= len(password) <= 128:
+            print(f"La contraseña tiene {len(password)} caracteres. Usa de 15 a 128, por ejemplo una frase de varias palabras")
+        elif password != getpass("Repetir contraseña: "):
+            print("Las contraseñas no coinciden")
+        else:
+            break
     seed = pyotp.random_base32()
     print("Registra esta clave privada en tu autenticador TOTP y limpia la terminal:",seed)
     code_otp = getpass("Código de seis dígitos: ")

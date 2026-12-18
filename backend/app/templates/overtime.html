@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+{% block title %}Horas extra{% endblock %}
+{% block content %}
+<h1>Horas extra</h1>
+{% include "_week.html" %}
+
+<section class="panel">
+  <h2>Tiempo extraordinario de la semana</h2>
+  {% with show_name=true %}{% include "_shift_rows.html" %}{% endwith %}
+  <p class="muted">Dobles: hasta 4 h por día, en no más de 4 días y hasta el tope semanal del art. 66. Triples: lo que excede ese tope, hasta 4 h por semana (art. 68). Exceso legal: lo que rebasa 12 h por día o los límites anteriores; se registra para revisión. Siniestro: art. 65, sin recargo.</p>
+</section>
+
+{% if u.roles | select("in", ["admin", "supervisor"]) | list %}
+<details class="panel" {% if error %}open{% endif %}>
+  <summary>Autorizar horas extra</summary>
+  <form method="post" action="/horas-extra" class="stack">
+    <input type="hidden" name="csrf" value="{{ u.csrf }}">
+    <div class="fields">
+      <label>Empleado
+        <select name="empleado" required>{% for p in people if p.employment_id != u.employment_id %}<option value="{{ p.employment_id }}">{{ p.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Fecha <input type="date" name="fecha" value="{{ u.today }}" min="{{ u.today - timedelta(days=7) }}" required></label>
+      <label>Horas <input name="horas" inputmode="decimal" value="1" required pattern="[0-9]+([.,][0-9]+)?"></label>
+      <label>Tipo
+        <select name="tipo">{% for k, v in AUTH_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      </label>
+      <label>Motivo <input name="motivo" required maxlength="300"></label>
+    </div>
+    <p class="muted">Autoriza antes de la jornada. Lo registrado después de la salida queda marcado como autorización posterior. Nadie puede autorizarse a sí mismo. El siniestro debe registrarse antes de que cierre la jornada.</p>
+    <div class="actions"><button type="submit">Autorizar</button></div>
+  </form>
+</details>
+{% endif %}
+
+<section class="panel">
+  <h2>Autorizaciones de la semana</h2>
+  {% if grants %}
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Empleado</th><th>Fecha</th><th>Tipo</th><th>Hasta</th><th>Motivo</th><th>Autorizó</th><th>Registrada</th></tr></thead>
+    <tbody>{% for g in grants %}<tr>
+      <td data-label="Empleado">{{ g.name }}</td><td data-label="Fecha">{{ g.work_date | fecha }}</td>
+      <td data-label="Tipo">{{ AUTH_KINDS[g.kind] }}</td><td data-label="Hasta">{{ g.max_minutes | hours }}</td>
+      <td data-label="Motivo">{{ g.reason }}</td><td data-label="Autorizó">{{ g.actor }}</td>
+      <td data-label="Registrada">{{ g.recorded_at | local(u.timezone, "%d/%m %H:%M") }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Sin autorizaciones en esta semana.</p>{% endif %}
+</section>
+{% endblock %}

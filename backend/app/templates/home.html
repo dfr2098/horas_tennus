@@ -20,11 +20,18 @@
     <li>Registra clientes, centros de trabajo y proyectos en <a href="/organizacion">Organización</a>.</li>
     <li>Define horarios en <a href="/horarios">Horarios</a>. Cada cambio crea una versión nueva.</li>
     <li>Da de alta empleados uno por uno o con <a href="/empleados/importar">importación CSV</a>.</li>
-    <li>Asigna centro, proyecto y horario desde la ficha de cada empleado.</li>
+    <li>Asigna centro, proyecto y planificación desde la ficha de cada empleado: horario semanal, rol de turnos o sin horario fijo.</li>
+    <li>Cada persona marca entrada, pausas y salida en <a href="/mi">Mi registro</a>. Revisa el resultado en <a href="/jornadas">Jornadas</a> y <a href="/horas-extra">Horas extra</a>.</li>
   </ol>
-  <p class="muted">El registro de entradas y salidas llega en fases posteriores. Este tablero no calcula jornadas.</p>
 </section>
 {% else %}
+<section class="panel">
+  <h2>Avisos de límites</h2>
+  {% if alerts %}
+  <ul class="alerts">{% for name, text, tone in alerts %}<li><span class="tag {{ tone }}">{{ name }}</span> {{ text }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">Sin avisos en tu equipo esta semana.</p>{% endif %}
+  <p class="muted"><a href="/horas-extra">Autorizar horas extra</a> · <a href="/rol">Rol de turnos</a> · <a href="/jornadas">Jornadas</a></p>
+</section>
 <section class="panel">
   <h2>Mi equipo asignado hoy</h2>
   {% if team %}

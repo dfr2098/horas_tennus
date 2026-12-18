@@ -1,0 +1,24 @@
+{% if rows %}
+<div class="wrap"><table class="table cards shifts">
+  <thead><tr>{% if show_name %}<th>Empleado</th>{% endif %}<th>Fecha</th><th>Entrada</th><th>Salida</th><th>Pausas</th><th>Trabajado</th><th>Tipo</th><th>Ordinario</th><th>Dobles</th><th>Triples</th><th>Exceso</th><th>Autorización</th></tr></thead>
+  <tbody>
+  {% for r in rows %}{% set st = auth_status(r) %}
+  <tr>
+    {% if show_name %}<td data-label="Empleado">{{ r.name }}</td>{% endif %}
+    <td data-label="Fecha">{{ r.work_date | fecha }}</td>
+    <td data-label="Entrada">{{ r.started_at | local(r.timezone) }}</td>
+    <td data-label="Salida">{{ r.ended_at | local(r.timezone) }}{% if r.ended_at | local(r.timezone, "%Y-%m-%d") != r.work_date | string %} <span class="muted">+1</span>{% endif %}</td>
+    <td data-label="Pausas">{{ r.break_seconds | hm }}</td>
+    <td data-label="Trabajado">{{ r.worked_seconds | hm }}</td>
+    <td data-label="Tipo">{{ DAY_TYPES[r.day_type] }}</td>
+    <td data-label="Ordinario">{{ r.ordinary_seconds | hm }}</td>
+    <td data-label="Dobles">{{ r.doble | hm if r.doble else "—" }}</td>
+    <td data-label="Triples">{{ r.triple | hm if r.triple else "—" }}</td>
+    <td data-label="Exceso">{% if r.exceso %}<span class="tag off">{{ r.exceso | hm }}</span>{% elif r.emergencia %}Siniestro {{ r.emergencia | hm }}{% else %}—{% endif %}</td>
+    <td data-label="Autorización">{% if st == "autorizada" %}<span class="tag on">Autorizada</span>{% elif st %}<span class="tag off">{{ st | capitalize }}</span>{% else %}—{% endif %}{% if r.late %} <span class="muted">con autorización posterior</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="muted">Tiempos en horas:minutos.</p>
+{% else %}<p class="muted">Sin jornadas cerradas en esta semana.</p>{% endif %}
