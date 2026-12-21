@@ -1,0 +1,16 @@
+<div class="stats">
+  <div class="stat"><b>{{ balance.available - balance.pending }}</b>Días disponibles</div>
+  <div class="stat"><b>{{ balance.pending }}</b>En solicitudes pendientes</div>
+  <div class="stat"><b>{{ balance.next_days }}</b>Días al {{ balance.next | fecha }}</div>
+</div>
+{% if balance.periods %}
+<div class="wrap"><table class="table cards">
+  <thead><tr><th>Año de servicio</th><th>Cumplido</th><th>Disfrutar antes del</th><th>Días</th><th>Usados</th><th>Restan</th></tr></thead>
+  <tbody>{% for p in balance.periods | reverse %}<tr>
+    <td data-label="Año de servicio">{{ p.year }}</td><td data-label="Cumplido">{{ p.earned | fecha }}</td>
+    <td data-label="Disfrutar antes del">{{ p.deadline | fecha }}{% if p.remaining and p.deadline < u.today %} <span class="tag off">Vencido</span>{% endif %}</td>
+    <td data-label="Días">{{ p.days }}</td><td data-label="Usados">{{ p.used }}</td><td data-label="Restan">{{ p.remaining }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="muted">Las vacaciones se ganan al cumplir el primer año de servicio ({{ balance.next | fecha }}).</p>{% endif %}
+<p class="muted">Art. 76 de la LFT: 12 días laborables el primer año, 2 más por año hasta 20 y, desde el sexto, 2 más cada 5 años. Art. 78: al menos 12 días continuos, que la persona puede distribuir como lo requiera. Se calcula con la fecha de ingreso {{ balance.hired_on | fecha }}.</p>

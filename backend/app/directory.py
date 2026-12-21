@@ -295,6 +295,19 @@ def disable_account(db, u, account_id):
     return {"disabled": True}
 
 
+def unlock_account(db, u, account_id):
+    """Administración reactiva el acceso tras el bloqueo por intentos fallidos."""
+    if account_id == u["id"]:
+        raise HTTPException(404, "Cuenta no disponible")
+    row = db.execute("""UPDATE hora.account SET failures=0, blocked_until=NULL, otp_step=0
+        WHERE id=%s AND disabled_at IS NULL AND blocked_until > now()
+        RETURNING id""", (account_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Cuenta no bloqueada")
+    audit(db, u["company_id"], u["id"], "account.unlocked", account_id)
+    return {"unlocked": True}
+
+
 @router.post("/login")
 def login(data: Login):
     return authenticate(data)

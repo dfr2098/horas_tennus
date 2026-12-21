@@ -17,10 +17,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 import psycopg
 
-from . import catalog, workday
+from . import catalog, leave, territory, workday
 from .directory import (PHONE_KINDS, Activate, Employee, Grant, Invitation, Login, add_grant, add_phone,
                         disable_account, employees, end_employment, hire_employee, invite_account, open_privacy,
-                        phones, privacy_requests, remove_phone, resolve_request, revoke_grant)
+                        phones, privacy_requests, remove_phone, resolve_request, revoke_grant, unlock_account)
 from .security import audit, authenticate, burn_verification, company_by_code, has, session_scope, unauthorized
 
 router = APIRouter(include_in_schema=False)
@@ -47,10 +47,16 @@ NOTICES = {"alta": "Empleado registrado", "baja": "Baja registrada", "asignada":
            "cerrada": "Asignación cerrada", "cliente": "Cliente registrado", "centro": "Centro registrado",
            "proyecto": "Proyecto registrado", "horario": "Horario registrado",
            "version": "Nueva versión del horario registrada", "rol": "Rol agregado", "revocado": "Rol revocado",
-           "deshabilitada": "Cuenta deshabilitada", "solicitud": "Solicitud registrada",
+           "deshabilitada": "Cuenta deshabilitada", "reactivada": "Cuenta reactivada por administración",
+           "solicitud": "Solicitud registrada",
            "resuelta": "Solicitud resuelta", "autorizada": "Autorización registrada",
            "turno": "Turno programado", "turno_cancelado": "Turno cancelado", "telefono": "Teléfono registrado",
-           "telefono_quitado": "Teléfono quitado", **workday.DONE}
+           "telefono_quitado": "Teléfono quitado", "ausencia": "Solicitud enviada a Recursos humanos",
+           "ausencia_cancelada": "Solicitud cancelada", "decidida": "Decisión registrada",
+           "festivo": "Día de descanso registrado", "festivo_quitado": "Día de descanso quitado",
+           "geocerca": "Geocerca publicada", **workday.DONE}
+MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+          "noviembre", "diciembre"]
 KINDS = {"acceso": "Acceso", "rectificacion": "Rectificación", "cancelacion": "Cancelación",
          "oposicion": "Oposición"}
 
@@ -85,7 +91,9 @@ templates.env.globals.update(ASSETS=ASSETS, ROLES=ROLES, SITE_KINDS=catalog.SITE
                              WEEKDAYS=catalog.WEEKDAYS, ZONES=catalog.ZONES, KINDS=KINDS,
                              DAY_TYPES=workday.DAY_TYPES, OVERTIME=workday.OVERTIME, PLANNING=workday.PLANNING,
                              AUTH_KINDS=workday.AUTH_KINDS, PHONE_KINDS=PHONE_KINDS, auth_status=workday.auth_status,
-                             timedelta=timedelta)
+                             LEAVE_KINDS=leave.LEAVE_KINDS, LEAVE_STATUS=leave.STATUS,
+                             HOLIDAY_KINDS=leave.HOLIDAY_KINDS, VALIDATIONS=territory.VALIDATIONS,
+                             MONTHS=MONTHS, timedelta=timedelta)
 templates.env.filters.update(hours=hours, fecha=day_label, dur=duration, hm=clock, local=local_time)
 
 
@@ -169,6 +177,16 @@ def date_field(form, name, required=True):
         raise HTTPException(422, "Fecha no válida, usa AAAA-MM-DD") from None
 
 
+def float_field(form, name):
+    value = (form.get(name) or "").strip()
+    if not value:
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        raise HTTPException(422, f"{name}: número no válido") from None
+
+
 # Acceso
 
 
@@ -203,9 +221,15 @@ def login_submit(request: Request, form=Depends(posted)):
     except (HTTPException, ValidationError) as error:
         busy = getattr(error, "status_code", 401) == 429
         saved = remembered(request)
+        detail = getattr(error, "detail", None)
+        if busy and isinstance(detail, str):
+            message = detail
+        elif busy:
+            message = "Demasiados intentos. Espera unos minutos"
+        else:
+            message = "Datos de acceso incorrectos"
         return page(request, "login.html", status=429 if busy else 401, empresa=code, usuario=login,
-                    saved=saved if saved == (code, login) else None,
-                    error="Demasiados intentos. Espera unos minutos" if busy else "Datos de acceso incorrectos")
+                    saved=saved if saved == (code, login) else None, error=message)
     response = RedirectResponse("/", 303)
     response.set_cookie(COOKIE, token, max_age=28800, httponly=True, secure=SECURE, samesite="strict", path="/")
     if form.get("recordar") and re.fullmatch(LOGIN_RE, login):
@@ -272,11 +296,16 @@ def home(request: Request, ctx=Depends(web_user)):
             (SELECT count(*) FROM hora.site) sites, (SELECT count(*) FROM hora.project) projects,
             (SELECT count(*) FROM hora.schedule) schedules,
             (SELECT count(*) FROM hora.account WHERE disabled_at IS NULL AND password_hash IS NOT NULL) accounts,
-            (SELECT count(*) FROM hora.privacy_request WHERE resolved_at IS NULL) arco""",
+            (SELECT count(*) FROM hora.privacy_request WHERE resolved_at IS NULL) arco,
+            (SELECT count(*) FROM hora.leave_request r WHERE NOT EXISTS (SELECT FROM hora.leave_decision d
+                WHERE (d.company_id,d.request_id)=(r.company_id,r.id))) leave""",
             {"d": u["today"]}).fetchone()
     else:
         team = employees(db, u, limit=100, status="activos")
-    return page(request, "home.html", u, stats=stats, team=team, alerts=workday.alerts(db, u, u["today"]))
+    week = workday.week_start(u["today"])
+    spatial = territory.review_marks(db, u, week)[:20]
+    return page(request, "home.html", u, stats=stats, team=team, alerts=workday.alerts(db, u, u["today"]),
+                spatial=spatial)
 
 
 def mine_page(request, db, u, status=200, **extra):
@@ -292,6 +321,10 @@ def mine_page(request, db, u, status=200, **extra):
         recent = workday.shifts(db, u, workday.week_start(u["today"]), [u["employment_id"]]) if me else []
         summary = workday.week_summary(db, u["employment_id"], u["today"]) if me else None
         plan = workday.planned(db, u["employment_id"], u["today"])
+        if me:
+            extra.update(balance=leave.balance(db, u["employment_id"], u["today"]),
+                         own_leave=leave.requests(db, u, [u["employment_id"]]),
+                         upcoming=leave.holidays(db, u["today"], u["today"] + timedelta(days=120))[:3])
     return page(request, "me.html", u, status, me=me, assigned=assigned, active=active, shift=shift,
                 recent=recent, summary=summary, plan=plan, op=workday.operation(), **extra)
 
@@ -308,7 +341,8 @@ def mark(request: Request, form=Depends(posted), ctx=Depends(web_user)):
     if not u["employment_id"]:
         raise HTTPException(403, "Tu cuenta no está vinculada a una relación laboral")
     _, error = attempt(db, lambda: workday.record_mark(
-        db, u, u["employment_id"], action, workday.as_uuid(form.get("op")), uuid_field(form, "asignacion")))
+        db, u, u["employment_id"], action, workday.as_uuid(form.get("op")), uuid_field(form, "asignacion"),
+        lon=float_field(form, "lon"), lat=float_field(form, "lat"), accuracy_m=float_field(form, "precision")))
     if error:
         return mine_page(request, db, u, 409, error=error)
     return back("/mi", action)
@@ -407,6 +441,85 @@ def roster_cancel(request: Request, roster_id: UUID, form=Depends(posted), ctx=D
     return RedirectResponse(f"/rol?semana={form.get('semana') or ''}&ok=turno_cancelado", 303)
 
 
+# Vacaciones, permisos y días de descanso obligatorio
+
+
+def parse_month(value, today):
+    try:
+        return date.fromisoformat((value or "") + "-01")
+    except ValueError:
+        return today.replace(day=1)
+
+
+def absences_page(request, db, u, mes="", status=200, **extra):
+    month = parse_month(mes, u["today"])
+    end = (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    return page(request, "absences.html", u, status, month=month,
+                pending=leave.requests(db, u, status="pendiente"), rows=leave.requests(db, u, first=month, last=end),
+                overdue=leave.overdue(db, u, u["today"]) if has(u, "admin", "rh", "auditor") else None,
+                holidays=leave.holidays(db, date(month.year, 1, 1), date(month.year, 12, 31)),
+                manage=has(u, "admin", "rh"), **extra)
+
+
+@router.get("/ausencias")
+def absences(request: Request, mes: str = "", ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "auditor", "supervisor")
+    return absences_page(request, db, u, mes)
+
+
+@router.post("/ausencias/{request_id}/decidir")
+def absence_decide(request: Request, request_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "rh")
+    note = (form.get("nota") or "").strip()[:300] or None
+    _, error = attempt(db, lambda: leave.decide(db, u, request_id, form.get("decision"), note))
+    if error:
+        return absences_page(request, db, u, status=422, error=error)
+    return back("/ausencias", "decidida")
+
+
+@router.post("/festivos")
+def holiday_add(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh")
+    _, error = attempt(db, lambda: leave.add_holiday(db, u, date_field(form, "fecha"), form.get("tipo"),
+                                                     catalog.clean(form.get("nombre"), "Nombre", 120)))
+    if error:
+        return absences_page(request, db, u, (form.get("fecha") or "")[:7], 422, error=error)
+    return RedirectResponse(f"/ausencias?mes={(form.get('fecha') or '')[:7]}&ok=festivo", 303)
+
+
+@router.post("/festivos/{holiday_id}/quitar")
+def holiday_remove(request: Request, holiday_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh")
+    day, error = attempt(db, lambda: leave.remove_holiday(db, u, holiday_id))
+    if error:
+        return absences_page(request, db, u, status=422, error=error)
+    return RedirectResponse(f"/ausencias?mes={day:%Y-%m}&ok=festivo_quitado", 303)
+
+
+@router.post("/mi/ausencias")
+def leave_request(request: Request, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    draft = {k: (form.get(k) or "").strip()[:300] for k in ("tipo", "desde", "hasta", "motivo")}
+    _, error = attempt(db, lambda: leave.request_leave(db, u, draft["tipo"], date_field(form, "desde"),
+                                                       date_field(form, "hasta"), draft["motivo"] or None))
+    if error:
+        return mine_page(request, db, u, 422, error=error, leave_error=True, draft=draft)
+    return RedirectResponse("/mi?ok=ausencia#ausencias", 303)
+
+
+@router.post("/mi/ausencias/{request_id}/cancelar")
+def leave_cancel(request: Request, request_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    _, error = attempt(db, lambda: leave.decide(db, u, request_id, "cancelada"))
+    if error:
+        return mine_page(request, db, u, 422, error=error)
+    return RedirectResponse("/mi?ok=ausencia_cancelada#ausencias", 303)
+
+
 # Empleados
 
 
@@ -446,7 +559,8 @@ def employee_detail(request, db, u, employee_id, status=200, **extra):
     if has(u, "admin", "rh"):
         options = dict(sites=catalog.sites(db), projects=catalog.projects(db), schedules=catalog.schedules(db))
     return page(request, "employee.html", u, status, e=rows[0], phones=phones(db, u, employee_id),
-                assigned=catalog.assignments(db, u, employee_id), **options, **extra)
+                assigned=catalog.assignments(db, u, employee_id), balance=leave.balance(db, employee_id, u["today"]),
+                leave_rows=leave.requests(db, u, [employee_id]), **options, **extra)
 
 
 @router.get("/empleados/plantilla.csv")
@@ -577,7 +691,7 @@ def assignment_end(request: Request, assignment_id: UUID, form=Depends(posted), 
 
 def users_page(request, db, u, status=200, **extra):
     accounts = db.execute("""SELECT a.id,a.login_ref,a.disabled_at,a.invitation_until>now() pending,
-            a.password_hash IS NOT NULL activated,p.name,
+            a.password_hash IS NOT NULL activated,a.failures,a.blocked_until > now() locked,p.name,
             coalesce(json_agg(json_build_object('id',g.id,'role',g.role_name,'site',s.name,'project',pr.name)
                 ORDER BY g.role_name) FILTER (WHERE g.id IS NOT NULL),'[]') grants
         FROM hora.account a
@@ -586,7 +700,8 @@ def users_page(request, db, u, status=200, **extra):
         LEFT JOIN hora.role_grant g ON (g.company_id,g.account_id)=(a.company_id,a.id) AND g.valid @> now()
         LEFT JOIN hora.site s ON (s.company_id,s.id)=(g.company_id,g.site_id)
         LEFT JOIN hora.project pr ON (pr.company_id,pr.id)=(g.company_id,g.project_id)
-        GROUP BY a.company_id,a.id,p.name ORDER BY a.disabled_at IS NOT NULL,a.login_ref""").fetchall()
+        GROUP BY a.company_id,a.id,p.name
+        ORDER BY a.disabled_at IS NOT NULL, (a.blocked_until > now()) DESC NULLS LAST, a.login_ref""").fetchall()
     return page(request, "users.html", u, status, accounts=accounts,
                 people=employees(db, u, limit=500, status="activos"),
                 sites=catalog.sites(db), projects=catalog.projects(db), **extra)
@@ -639,6 +754,14 @@ def user_disable(request: Request, account_id: UUID, ctx=Depends(web_user)):
     return users_page(request, db, u, 422, error=error) if error else back("/usuarios", "deshabilitada")
 
 
+@router.post("/usuarios/{account_id}/reactivar")
+def user_unlock(request: Request, account_id: UUID, ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin")
+    _, error = attempt(db, lambda: unlock_account(db, u, account_id))
+    return users_page(request, db, u, 422, error=error) if error else back("/usuarios", "reactivada")
+
+
 # Organización y horarios
 
 
@@ -668,6 +791,41 @@ def site_create(request: Request, form=Depends(posted), ctx=Depends(web_user)):
     _, error = attempt(db, lambda: catalog.create_site(db, u, form.get("nombre"), form.get("tipo"),
                                                         form.get("zona"), uuid_field(form, "cliente")))
     return organization_page(request, db, u, 422, error=error) if error else back("/organizacion", "centro")
+
+
+def fence_page(request, db, u, site_id, status=200, **extra):
+    site = territory.require_site(db, site_id)
+    manage = territory.can_manage_site(db, u, site_id)
+    if not manage and not has(u, "auditor"):
+        raise HTTPException(403, "No puedes ver la geocerca de este centro")
+    return page(request, "fence.html", u, status, site=site, fence=territory.current_fence(db, site_id),
+                manage=manage, **extra)
+
+
+@router.get("/geocercas")
+def fences_index(request: Request, ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "auditor", "supervisor")
+    rows = [s for s in catalog.sites(db) if territory.can_manage_site(db, u, s["id"]) or has(u, "auditor")]
+    return page(request, "fences.html", u, sites=rows)
+
+
+@router.get("/centros/{site_id}/zona")
+def fence_view(request: Request, site_id: UUID, ctx=Depends(web_user)):
+    need(ctx[1], "admin", "rh", "auditor", "supervisor")
+    return fence_page(request, *ctx, site_id)
+
+
+@router.post("/centros/{site_id}/zona")
+def fence_publish(request: Request, site_id: UUID, form=Depends(posted), ctx=Depends(web_user)):
+    db, u = ctx
+    need(u, "admin", "rh", "supervisor")
+    _, error = attempt(db, lambda: territory.publish_fence(
+        db, u, site_id, form.get("area"), form.get("exclusion"), form.get("tolerancia"),
+        form.get("resolucion")))
+    if error:
+        return fence_page(request, db, u, site_id, 422, error=error)
+    return back(f"/centros/{site_id}/zona", "geocerca")
 
 
 @router.post("/proyectos")

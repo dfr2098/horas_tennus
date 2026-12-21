@@ -34,6 +34,12 @@
 </section>
 
 <section class="panel">
+  <h2>Vacaciones y permisos</h2>
+  {% include "_balance.html" %}
+  {% with leave_rows=leave_rows, actions=true %}{% include "_leave_rows.html" %}{% endwith %}
+</section>
+
+<section class="panel">
   <h2>Asignaciones</h2>
   {% include "_assignments.html" %}
 </section>

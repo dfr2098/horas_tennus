@@ -5,7 +5,7 @@
   {% for r in rows %}{% set st = auth_status(r) %}
   <tr>
     {% if show_name %}<td data-label="Empleado">{{ r.name }}</td>{% endif %}
-    <td data-label="Fecha">{{ r.work_date | fecha }}</td>
+    <td data-label="Fecha">{{ r.work_date | fecha }}{% if r.holiday %} <span class="tag off" title="{{ r.holiday }}">Festivo</span>{% endif %}{% if r.sunday %} <span class="tag">Domingo</span>{% endif %}</td>
     <td data-label="Entrada">{{ r.started_at | local(r.timezone) }}</td>
     <td data-label="Salida">{{ r.ended_at | local(r.timezone) }}{% if r.ended_at | local(r.timezone, "%Y-%m-%d") != r.work_date | string %} <span class="muted">+1</span>{% endif %}</td>
     <td data-label="Pausas">{{ r.break_seconds | hm }}</td>
@@ -20,5 +20,5 @@
   {% endfor %}
   </tbody>
 </table></div>
-<p class="muted">Tiempos en horas:minutos.</p>
+<p class="muted">Tiempos en horas:minutos. Festivo y Domingo indican trabajo en día de descanso obligatorio (arts. 74 y 75) o en domingo (art. 71) para que nómina lo revise.</p>
 {% else %}<p class="muted">Sin jornadas cerradas en esta semana.</p>{% endif %}

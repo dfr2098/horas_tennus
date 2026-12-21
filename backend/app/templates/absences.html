@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+{% block title %}Ausencias{% endblock %}
+{% block content %}
+<h1>Vacaciones y permisos</h1>
+
+<section class="panel">
+  <h2>Pendientes de decisión</h2>
+  {% with leave_rows=pending, show_name=true, actions=true %}{% include "_leave_rows.html" %}{% endwith %}
+  <p class="muted">Solo Recursos humanos aprueba, rechaza o revoca. Nadie decide sus propias solicitudes. Se revoca únicamente antes de que empiece la ausencia; después, el ajuste se atiende como incidencia.</p>
+</section>
+
+<section class="panel">
+  <form method="get" action="/ausencias" class="week">
+    <label>Mes <input type="month" name="mes" value="{{ month.strftime('%Y-%m') }}"></label>
+    <button type="submit" class="small secondary">Ver</button>
+  </form>
+  <h2>Ausencias de {{ MONTHS[month.month - 1] }} de {{ month.year }}</h2>
+  {% with leave_rows=rows, show_name=true, actions=true %}{% include "_leave_rows.html" %}{% endwith %}
+</section>
+
+{% if overdue is not none %}
+<section class="panel">
+  <h2>Vacaciones sin disfrutar fuera de plazo</h2>
+  {% if overdue %}
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Empleado</th><th>Año de servicio</th><th>Disfrutar antes del</th><th>Restan</th></tr></thead>
+    <tbody>{% for o in overdue %}<tr>
+      <td data-label="Empleado"><a href="/empleados/{{ o.employment_id }}">{{ o.name }}</a></td>
+      <td data-label="Año de servicio">{{ o.year }}</td><td data-label="Disfrutar antes del">{{ o.deadline | fecha }}</td>
+      <td data-label="Restan">{{ o.remaining }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Sin periodos vencidos.</p>{% endif %}
+  <p class="muted">El art. 81 pide conceder las vacaciones dentro de los seis meses siguientes a cada aniversario. Los días no se pierden en el sistema; esta lista solo señala el plazo.</p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Días de descanso obligatorio {{ month.year }}</h2>
+  <div class="wrap"><table class="table cards">
+    <thead><tr><th>Fecha</th><th>Día</th>{% if manage %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for h in holidays %}<tr>
+      <td data-label="Fecha">{{ h.day | fecha }} · {{ WEEKDAYS[h.day.weekday()] }}</td><td data-label="Día">{{ h.name }}</td>
+      {% if manage %}<td>{% if h.id %}
+        <form method="post" action="/festivos/{{ h.id }}/quitar" hx-confirm="¿Quitar este día?">
+          <input type="hidden" name="csrf" value="{{ u.csrf }}"><button type="submit" class="small secondary">Quitar</button>
+        </form>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted">Los días del art. 74 I a VIII se calculan solos, incluido el 1 de octubre cada seis años. Agrega los días de jornada electoral (fracción IX) y, si la empresa lo decide, días adicionales. Estos días no se cuentan como laborables en vacaciones ni permisos.</p>
+  {% if manage %}
+  <details {% if error %}open{% endif %}>
+    <summary>Agregar día de descanso</summary>
+    <form method="post" action="/festivos" class="stack">
+      <input type="hidden" name="csrf" value="{{ u.csrf }}">
+      <div class="fields">
+        <label>Fecha <input type="date" name="fecha" required></label>
+        <label>Tipo
+          <select name="tipo"><option value="eleccion">{{ HOLIDAY_KINDS.eleccion }}</option><option value="empresa">{{ HOLIDAY_KINDS.empresa }}</option></select>
+        </label>
+        <label>Nombre <input name="nombre" required maxlength="120" placeholder="Jornada electoral federal"></label>
+      </div>
+      <div class="actions"><button type="submit">Agregar</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}

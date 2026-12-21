@@ -37,7 +37,9 @@ def create_client(db, u, name):
 
 def sites(db):
     return db.execute("""SELECT s.id,s.name,s.kind,s.timezone,
-            string_agg(c.name, ', ' ORDER BY c.name) clients
+            string_agg(c.name, ', ' ORDER BY c.name) clients,
+            (SELECT f.id FROM hora.fence f WHERE (f.company_id,f.site_id)=(s.company_id,s.id)
+             AND upper_inf(f.valid) LIMIT 1) fence_id
         FROM hora.site s LEFT JOIN hora.client_site cs ON (cs.company_id,cs.site_id)=(s.company_id,s.id)
         LEFT JOIN hora.client c ON (c.company_id,c.id)=(cs.company_id,cs.client_id)
         GROUP BY s.company_id,s.id ORDER BY s.name,s.id""").fetchall()
